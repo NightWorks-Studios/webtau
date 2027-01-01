@@ -7,6 +7,11 @@ import { defineConfig } from 'vitest/config';
 // The deployed app lives under /<repo>/ on GitHub Pages; the CI sets BASE_PATH.
 const base = (process.env.BASE_PATH ?? '') as '' | `/${string}`;
 
+const isolationHeaders = {
+	'Cross-Origin-Opener-Policy': 'same-origin',
+	'Cross-Origin-Embedder-Policy': 'require-corp'
+};
+
 export default defineConfig({
 	plugins: [
 		tailwindcss(),
@@ -17,6 +22,7 @@ export default defineConfig({
 		devtoolsJson()
 	],
 	worker: { format: 'es' },
-	server: { allowedHosts: true },
+	server: { allowedHosts: true, headers: isolationHeaders },
+	preview: { headers: isolationHeaders },
 	test: { include: ['src/**/*.test.ts'], environment: 'node' }
 });

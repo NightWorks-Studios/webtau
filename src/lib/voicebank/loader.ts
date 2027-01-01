@@ -1,6 +1,7 @@
 import JSZip from 'jszip';
 import { decodeText, encodeText } from '#lib/io/text';
 import { sampleKey, type SampleFile, type Voicebank } from './types';
+import { buildRynthvVoicebank, entriesFromSvpk, isRynthvPaths } from './svpk';
 
 /** A file found while scanning a folder or archive. */
 export interface Entry {
@@ -76,7 +77,7 @@ export async function buildAnyVoicebank(
 ): Promise<Voicebank> {
 	const paths = entries.map((e) => e.path);
 	const loader = loaders.find((l) => l.detect(paths));
-	if (!loader) throw new Error('No .wav files were found in the selected folder or archive.');
+	if (!loader) throw new Error('No supported voicebank (.wav, .svpk, .nofs, or .dnni) was found.');
 	return loader.build(entries, fallbackName, fingerprintSeed, status);
 }
 
@@ -230,11 +231,24 @@ async function filesFromDirectory(dir: FileSystemDirectoryEntry, prefix = ''): P
 	return out;
 }
 
-const stem = (name: string) => name.replace(/\.zip$/i, '');
+const stem = (name: string) => name.replace(/\.(zip|svpk|nofs)$/i, '');
 
 /** Loads a voicebank from a file picker result (a zip, or a folder's files). */
 export async function loadFromFileList(files: File[], status: StatusFn): Promise<Voicebank> {
 	if (!files.length) throw new Error('Nothing was selected.');
+	const single = files.length === 1 ? files[0] : null;
+	if (single && single.name.toLowerCase().endsWith('.svpk')) {
+		const entries = await entriesFromSvpk(single, status);
+		return buildAnyVoicebank(entries, stem(single.name), `${single.name}:${single.size}`, status);
+	}
+	if (single && single.name.toLowerCase().endsWith('.nofs')) {
+		return buildAnyVoicebank(
+			entriesFromFiles([single]),
+			stem(single.name),
+			`${single.name}:${single.size}`,
+			status
+		);
+	}
 	const zip = files.find((f) => f.name.toLowerCase().endsWith('.zip'));
 	if (zip && files.length === 1) {
 		const entries = await entriesFromZip(zip, status);
@@ -260,6 +274,13 @@ export async function loadFromEntry(entry: FileSystemEntry, status: StatusFn): P
 	const files = await filesFromDirectory(entry as FileSystemDirectoryEntry);
 	return buildAnyVoicebank(entriesFromFiles(files), entry.name, entry.name, status);
 }
+
+// Synthesizer V neural voicebank (.svpk / .nofs / .dnni).
+registerVoicebankLoader({
+	id: 'rynthv',
+	detect: isRynthvPaths,
+	build: buildRynthvVoicebank
+});
 
 // The classic UTAU voicebank: oto.ini (or file names) and WAV samples.
 registerVoicebankLoader({

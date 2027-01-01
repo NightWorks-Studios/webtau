@@ -5,14 +5,18 @@
 	import { settings } from '#lib/state/settings.svelte';
 	import { ui } from '#lib/state/ui.svelte';
 	import { edit } from '#lib/state/commands';
+	import { rynthvState } from '#lib/render/rynthv-state.svelte';
+	import type { RynthvLanguage } from '#lib/render/rynthv-phonemes';
 
-	let zipInput = $state<HTMLInputElement>();
+	let archiveInput = $state<HTMLInputElement>();
 	let folderInput = $state<HTMLInputElement>();
 	let query = $state('');
 
 	const vb = $derived(voicebank.current);
 	const stats = $derived(voicebank.stats);
 	const percent = $derived(stats.total ? Math.round((stats.ready / stats.total) * 100) : 0);
+	const rParams = $derived(rynthvState.params);
+	const rRuntime = $derived(rynthvState.runtime);
 
 	const found = $derived.by(() => {
 		const q = query.trim().toLowerCase();
@@ -34,26 +38,48 @@
 			ui.toast(`New notes will use “${alias}”.`);
 		}
 	}
+
+	function setNum(
+		key:
+			| 'loudness'
+			| 'tension'
+			| 'breathiness'
+			| 'gender'
+			| 'tone_shift'
+			| 'consonant_strength'
+			| 'consonant_duration'
+			| 'unison_count'
+			| 'unison_spacing',
+		e: Event
+	) {
+		const v = Number((e.currentTarget as HTMLInputElement).value);
+		if (Number.isFinite(v)) rynthvState.set(key, v);
+	}
+
+	function setLang(e: Event) {
+		const v = (e.currentTarget as HTMLSelectElement).value as RynthvLanguage;
+		rynthvState.set('language', v);
+	}
 </script>
 
 <div class="panel">
 	<div class="actions">
-		<button class="btn primary" disabled={voicebank.loading} onclick={() => zipInput?.click()}>
-			<Icon name="upload" size={18} /> Open ZIP
+		<button class="btn primary" disabled={voicebank.loading} onclick={() => archiveInput?.click()}>
+			<Icon name="upload" size={18} /> Open VB
 		</button>
 		<button class="btn" disabled={voicebank.loading} onclick={() => folderInput?.click()}>
 			<Icon name="folder" size={18} /> Folder
 		</button>
 		<input
-			bind:this={zipInput}
+			bind:this={archiveInput}
 			type="file"
-			accept=".zip,application/zip"
+			accept=".svpk,.nofs,.zip,application/zip"
 			hidden
 			onchange={chosen}
 		/>
 		<input bind:this={folderInput} type="file" webkitdirectory hidden onchange={chosen} />
 	</div>
-	<p class="hint">…or drop a voicebank (.zip or folder) anywhere on the window.</p>
+	<p class="hint">…or drop a voicebank (.svpk, .nofs, .zip, or folder) anywhere on the window.</p>
 
 	{#if voicebank.loading}
 		<div class="loading"><span class="spinner"></span> {ui.status}</div>
@@ -66,69 +92,237 @@
 				<strong>{vb.name}</strong>
 				{#if vb.character.get('author')}<span class="muted">by {vb.character.get('author')}</span
 					>{/if}
-				<span class="muted">{vb.aliases.length} aliases · {vb.samples.size} samples</span>
-				{#if vb.generatedOto}
-					<span class="warn"><Icon name="alert" size={14} /> oto.ini generated from file names</span
-					>
+				{#if vb.kind === 'rynthv'}
+					<span class="muted">
+						RynthV {rRuntime.voiceFamily || 'Neural'} ·
+						{rRuntime.simd128 ? 'SIMD128' : 'Scalar'} ·
+						{rRuntime.threads}T
+					</span>
+					{#if rRuntime.lastRenderMs !== null}
+						<span class="muted">Last synth: {Math.round(rRuntime.lastRenderMs)} ms</span>
+					{/if}
+				{:else}
+					<span class="muted">{vb.aliases.length} aliases · {vb.samples.size} samples</span>
+					{#if vb.generatedOto}
+						<span class="warn"
+							><Icon name="alert" size={14} /> oto.ini generated from file names</span
+						>
+					{/if}
 				{/if}
 			</div>
 		</div>
 
-		<section>
-			<h3>Sample analysis</h3>
-			<div
-				class="meter"
-				role="progressbar"
-				aria-valuenow={percent}
-				aria-valuemin="0"
-				aria-valuemax="100"
-			>
-				<div class="fill" style:width="{percent}%"></div>
-			</div>
-			<div class="meter-text">
-				<span>{stats.ready} / {stats.total} analyzed</span>
-				{#if stats.fromCache}<span class="muted">· {stats.fromCache} from cache</span>{/if}
-				{#if stats.failed}<span class="warn">· {stats.failed} failed</span>{/if}
-			</div>
-			<p class="hint">
-				Samples are analyzed on demand when you press Play, and cached in your browser for next
-				time.
-			</p>
-			{#if voicebank.warmingUp}
-				<button class="btn" onclick={() => voicebank.stopAnalysis()}
-					>Pause background analysis</button
+		{#if vb.kind === 'rynthv'}
+			<section class="rynthv-section">
+				<div class="sec-head">
+					<h3>Language</h3>
+				</div>
+				<select
+					class="select"
+					value={rParams.language}
+					onchange={setLang}
+					aria-label="Voice language"
 				>
-			{:else if stats.ready < stats.total}
-				<button class="btn" onclick={() => voicebank.analyzeAll()}>Analyze everything now</button>
-			{/if}
-		</section>
+					<option value="mandarin">Mandarin (普通话)</option>
+					<option value="japanese">Japanese (日本語)</option>
+					<option value="english">English</option>
+					<option value="cantonese">Cantonese (粤语)</option>
+					<option value="spanish">Spanish</option>
+				</select>
+				<p class="hint">
+					Type Hanzi/Pinyin/Hiragana directly, or prefix with <code>/</code> for explicit phones
+					(e.g. <code>/n i</code>).
+				</p>
+			</section>
 
-		<section>
-			<h3>Aliases</h3>
-			<input
-				type="text"
-				placeholder="Search aliases…"
-				bind:value={query}
-				aria-label="Search aliases"
-			/>
-			<div class="chips">
-				{#each found as alias (alias)}
-					<button class="chip" onclick={() => useAlias(alias)} ondblclick={edit.appendNote}
-						>{alias}</button
+			<section class="rynthv-section">
+				<div class="sec-head">
+					<h3>Voice Parameters</h3>
+					<button class="reset-btn" onclick={() => rynthvState.resetParameters()}>Reset</button>
+				</div>
+
+				<label class="param">
+					<span>Loudness</span>
+					<span class="val">{rParams.loudness.toFixed(1)} dB</span>
+					<input
+						type="range"
+						min="-12"
+						max="12"
+						step="0.5"
+						value={rParams.loudness}
+						oninput={(e) => setNum('loudness', e)}
+					/>
+				</label>
+
+				<label class="param">
+					<span>Tension</span>
+					<span class="val">{rParams.tension.toFixed(2)}</span>
+					<input
+						type="range"
+						min="-1"
+						max="1"
+						step="0.05"
+						value={rParams.tension}
+						oninput={(e) => setNum('tension', e)}
+					/>
+				</label>
+
+				<label class="param">
+					<span>Breathiness</span>
+					<span class="val">{rParams.breathiness.toFixed(2)}</span>
+					<input
+						type="range"
+						min="-1"
+						max="1"
+						step="0.05"
+						value={rParams.breathiness}
+						oninput={(e) => setNum('breathiness', e)}
+					/>
+				</label>
+
+				<label class="param">
+					<span>Gender</span>
+					<span class="val">{rParams.gender.toFixed(2)}</span>
+					<input
+						type="range"
+						min="-1"
+						max="1"
+						step="0.05"
+						value={rParams.gender}
+						oninput={(e) => setNum('gender', e)}
+					/>
+				</label>
+
+				<label class="param">
+					<span>Tone Shift</span>
+					<span class="val">{Math.round(rParams.tone_shift)} ct</span>
+					<input
+						type="range"
+						min="-400"
+						max="400"
+						step="10"
+						value={rParams.tone_shift}
+						oninput={(e) => setNum('tone_shift', e)}
+					/>
+				</label>
+
+				<label class="param">
+					<span>Consonant Strength</span>
+					<span class="val">{rParams.consonant_strength.toFixed(2)}</span>
+					<input
+						type="range"
+						min="-0.5"
+						max="0.5"
+						step="0.05"
+						value={rParams.consonant_strength}
+						oninput={(e) => setNum('consonant_strength', e)}
+					/>
+				</label>
+
+				<label class="param">
+					<span>Consonant Duration</span>
+					<span class="val">{rParams.consonant_duration.toFixed(2)}</span>
+					<input
+						type="range"
+						min="-0.9"
+						max="0.9"
+						step="0.05"
+						value={rParams.consonant_duration}
+						oninput={(e) => setNum('consonant_duration', e)}
+					/>
+				</label>
+			</section>
+
+			<section class="rynthv-section">
+				<div class="sec-head">
+					<h3>Unison</h3>
+				</div>
+
+				<label class="param">
+					<span>Voices</span>
+					<span class="val">{rParams.unison_count}</span>
+					<input
+						type="range"
+						min="1"
+						max="5"
+						step="1"
+						value={rParams.unison_count}
+						oninput={(e) => setNum('unison_count', e)}
+					/>
+				</label>
+
+				<label class="param">
+					<span>Spacing</span>
+					<span class="val">{rParams.unison_spacing.toFixed(2)}</span>
+					<input
+						type="range"
+						min="0"
+						max="1"
+						step="0.05"
+						value={rParams.unison_spacing}
+						oninput={(e) => setNum('unison_spacing', e)}
+					/>
+				</label>
+			</section>
+		{:else}
+			<section>
+				<h3>Sample analysis</h3>
+				<div
+					class="meter"
+					role="progressbar"
+					aria-valuenow={percent}
+					aria-valuemin="0"
+					aria-valuemax="100"
+				>
+					<div class="fill" style:width="{percent}%"></div>
+				</div>
+				<div class="meter-text">
+					<span>{stats.ready} / {stats.total} analyzed</span>
+					{#if stats.fromCache}<span class="muted">· {stats.fromCache} from cache</span>{/if}
+					{#if stats.failed}<span class="warn">· {stats.failed} failed</span>{/if}
+				</div>
+				<p class="hint">
+					Samples are analyzed on demand when you press Play, and cached in your browser for next
+					time.
+				</p>
+				{#if voicebank.warmingUp}
+					<button class="btn" onclick={() => voicebank.stopAnalysis()}
+						>Pause background analysis</button
 					>
-				{/each}
-			</div>
-			<p class="hint">
-				{project.selection.size
-					? 'Click an alias to apply it to the selected notes.'
-					: 'Click an alias to use it for new notes.'}
-			</p>
-		</section>
+				{:else if stats.ready < stats.total}
+					<button class="btn" onclick={() => voicebank.analyzeAll()}>Analyze everything now</button>
+				{/if}
+			</section>
+
+			<section>
+				<h3>Aliases</h3>
+				<input
+					type="text"
+					placeholder="Search aliases…"
+					bind:value={query}
+					aria-label="Search aliases"
+				/>
+				<div class="chips">
+					{#each found as alias (alias)}
+						<button class="chip" onclick={() => useAlias(alias)} ondblclick={edit.appendNote}
+							>{alias}</button
+						>
+					{/each}
+				</div>
+				<p class="hint">
+					{project.selection.size
+						? 'Click an alias to apply it to the selected notes.'
+						: 'Click an alias to use it for new notes.'}
+				</p>
+			</section>
+		{/if}
 	{:else if !voicebank.loading}
 		<div class="empty">
 			<Icon name="mic" size={30} />
 			<p>No voicebank loaded</p>
-			<span class="hint">WebTAU works with UTAU voicebanks (oto.ini + WAV samples).</span>
+			<span class="hint"
+				>Supports Synthesizer V (.svpk / .nofs / .dnni) via RynthV WASM and UTAU (.zip / folder).</span
+			>
 		</div>
 	{/if}
 </div>
@@ -204,6 +398,57 @@
 		text-transform: uppercase;
 		letter-spacing: 0.14em;
 		color: var(--accent-2);
+	}
+	.sec-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		margin-bottom: 6px;
+	}
+	.sec-head h3 {
+		margin: 0;
+	}
+	.reset-btn {
+		padding: 2px 8px;
+		border-radius: 6px;
+		font-size: 11px;
+		color: var(--muted);
+		background: var(--surface-hi);
+		border: 1px solid var(--border);
+	}
+	.reset-btn:hover {
+		color: var(--text);
+		border-color: var(--border-strong);
+	}
+	.rynthv-section {
+		display: grid;
+		gap: 8px;
+	}
+	.select {
+		width: 100%;
+		padding: 6px 10px;
+		border-radius: 8px;
+		background: var(--surface-hi);
+		border: 1px solid var(--border);
+		color: var(--text);
+		font-size: 13px;
+	}
+	.param {
+		display: grid;
+		grid-template-columns: 1fr auto;
+		gap: 4px 8px;
+		font-size: 12px;
+		align-items: center;
+	}
+	.param .val {
+		font-variant-numeric: tabular-nums;
+		color: var(--muted);
+		font-size: 11px;
+	}
+	.param input[type='range'] {
+		grid-column: 1 / -1;
+		width: 100%;
+		accent-color: var(--accent);
 	}
 	.meter {
 		height: 8px;
@@ -288,5 +533,11 @@
 	}
 	.hint {
 		margin: 0;
+	}
+	.hint code {
+		font-size: 11px;
+		padding: 1px 4px;
+		border-radius: 4px;
+		background: var(--surface-hi);
 	}
 </style>

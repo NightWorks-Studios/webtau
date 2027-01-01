@@ -9,9 +9,20 @@ export interface SampleFile {
 	read(): Promise<Uint8Array<ArrayBuffer>>;
 }
 
+/** Neural voicebank payload loaded from a .svpk archive, .nofs file, or .dnni folder. */
+export interface RynthvVoiceData {
+	format: 'nofs' | 'dnni';
+	nofsName?: string;
+	nofsBytes?: Uint8Array<ArrayBuffer>;
+	dnniFiles?: { name: string; data: Uint8Array<ArrayBuffer> }[];
+	packageConfig?: Record<string, unknown> | null;
+	voiceFamily?: string;
+	defaultLanguage?: string;
+}
+
 export interface Voicebank {
 	/** What kind of voicebank this is; renderers say which kinds they can use. */
-	kind: 'utau';
+	kind: 'utau' | 'rynthv';
 	/** Stable id derived from the contents, used as cache namespace. */
 	id: string;
 	name: string;
@@ -27,6 +38,8 @@ export interface Voicebank {
 	aliases: string[];
 	/** alias -> sample key, filled in once the engine has parsed the oto. */
 	aliasFile: Map<string, string>;
+	/** Present when kind === 'rynthv'. */
+	rynthv?: RynthvVoiceData;
 }
 
 export function sampleKey(path: string): string {

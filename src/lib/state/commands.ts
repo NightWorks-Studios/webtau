@@ -21,6 +21,7 @@ import { parseProject, serializeProject } from '#lib/io/project-file';
 import { parseUst, serializeUst } from '#lib/io/ust';
 import { parseUstx, serializeUstx } from '#lib/io/ustx';
 import { parseVsqx } from '#lib/io/vsqx';
+import { parseSvp } from '#lib/io/svp';
 import { createTrack } from '#lib/core/music';
 import { decodeText } from '#lib/io/text';
 import { MIN_NOTE_TICKS, type Note } from '#lib/core/types';
@@ -28,6 +29,7 @@ import { formats } from '#lib/io/format-registry';
 import { lyrics } from './lyrics.svelte';
 import { playback } from './playback.svelte';
 import { project } from './project.svelte';
+import { voicebank } from './voicebank.svelte';
 import { settings } from './settings.svelte';
 import { ui } from './ui.svelte';
 
@@ -264,6 +266,35 @@ export const file = {
 		ui.toast(`Imported ${notes.length} notes from VSQX (${tracks.length} track(s)).`, 'success');
 	},
 
+	importSvp: guard(async () => {
+		const [f] = await pickFiles('.svp');
+		if (f) await file.openSvp(f);
+	}),
+
+	openSvp: async (f: File) => {
+		if (!confirmDiscard()) return;
+		await file.applySvp(await f.text(), f.name);
+	},
+
+	applySvp: async (text: string, fileName: string) => {
+		const svp = parseSvp(text);
+		if (!svp.tracks.length) throw new Error('The SVP file contains no notes.');
+		const preferredRenderer = voicebank.current?.kind === 'rynthv' ? 'rynthv' : 'world';
+		const tracks = svp.tracks.map((t, i) =>
+			createTrack(i, { name: t.name, renderer: preferredRenderer })
+		);
+		const notes = svp.tracks.flatMap((t, i) => t.notes.map((n) => ({ ...n, track: tracks[i].id })));
+		playback.stop();
+		loadImported({
+			name: fileName.replace(/\.svp$/i, ''),
+			notes,
+			tracks,
+			tempos: svp.tempos,
+			timeSignature: svp.timeSignature
+		});
+		ui.toast(`Imported ${notes.length} notes from SVP (${tracks.length} track(s)).`, 'success');
+	},
+
 	exportMidi: guard(() => {
 		if (!project.notes.length) throw new Error('Nothing to export: add some notes first.');
 		downloadBlob(
@@ -324,6 +355,12 @@ formats
 		extensions: ['.vsqx'],
 		import: { label: 'Import VSQX (VOCALOID)…', action: file.importVsqx },
 		openFile: file.openVsqx
+	})
+	.register({
+		id: 'svp',
+		extensions: ['.svp'],
+		import: { label: 'Import SVP (Synthesizer V)…', action: file.importSvp },
+		openFile: file.openSvp
 	})
 	.register({
 		id: 'project',

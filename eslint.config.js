@@ -10,7 +10,16 @@ const gitignorePath = fileURLToPath(new URL('./.gitignore', import.meta.url));
 
 export default ts.config(
 	includeIgnoreFile(gitignorePath),
-	{ ignores: ['src/lib/engine/wasm/*.js', 'build/**', '.svelte-kit/**', 'crates/**', 'target/**'] },
+	{
+		ignores: [
+			'src/lib/engine/wasm/*.js',
+			'static/rynthv/**',
+			'build/**',
+			'.svelte-kit/**',
+			'crates/**',
+			'target/**'
+		]
+	},
 	js.configs.recommended,
 	...ts.configs.recommended,
 	...svelte.configs.recommended,

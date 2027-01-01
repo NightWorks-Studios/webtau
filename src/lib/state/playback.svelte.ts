@@ -10,6 +10,7 @@ import {
 import type { Interval } from '#lib/render/intervals';
 import type { RenderStream } from '#lib/render/types';
 import { renderers } from './renderers';
+import { rynthvState } from '#lib/render/rynthv-state.svelte';
 import { project } from './project.svelte';
 import { settings } from './settings.svelte';
 import { DEFAULT_CEILING, LIMITER_LOOKAHEAD, limit } from '#lib/render/limiter';
@@ -85,7 +86,7 @@ class PlaybackState {
 	}
 
 	private key(): string {
-		return `${project.revision}:${voicebank.revision}:${settings.data.analysisQuality}`;
+		return `${project.revision}:${voicebank.revision}:${settings.data.analysisQuality}:${rynthvState.revision}`;
 	}
 
 	/** True when there is no finished or running render of what is on screen now. */

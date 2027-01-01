@@ -41,22 +41,40 @@ class VoicebankState {
 				? await loadFromFileList(source, status)
 				: await loadFromEntry(source, status);
 
-			status('Parsing voicebank…');
+			status(vb.kind === 'rynthv' ? 'Loading RynthV neural engine…' : 'Parsing voicebank…');
 			if (this.current?.image) URL.revokeObjectURL(this.current.image);
 			const usable = renderers.all().filter((r) => r.supports(vb));
 			if (!usable.length) throw new Error('No renderer can use this kind of voicebank.');
 			for (const renderer of usable) await renderer.load(vb);
+
+			// Automatically switch tracks whose current renderer cannot sing this voicebank.
+			const preferredId = usable[0].id;
+			const needsSwitch = project.tracks.some((t) => !renderers.forTrack(t).supports(vb));
+			if (needsSwitch) {
+				project.tracks = project.tracks.map((t) =>
+					renderers.forTrack(t).supports(vb) ? t : { ...t, renderer: preferredId }
+				);
+				project.revision++;
+			}
+
 			this.current = vb;
 			this.revision++;
 			project.voicebankName = vb.name;
-			ui.toast(
-				`Voicebank “${vb.name}” loaded: ${vb.aliases.length} aliases` +
-					(vb.generatedOto ? ' (oto.ini generated)' : ''),
-				'success'
-			);
+
+			if (vb.kind === 'rynthv') {
+				const family = vb.rynthv?.voiceFamily ?? 'Neural';
+				const lang = vb.rynthv?.defaultLanguage ?? 'mandarin';
+				ui.toast(`RynthV voicebank “${vb.name}” loaded (${family} · ${lang})`, 'success');
+			} else {
+				ui.toast(
+					`Voicebank “${vb.name}” loaded: ${vb.aliases.length} aliases` +
+						(vb.generatedOto ? ' (oto.ini generated)' : ''),
+					'success'
+				);
+			}
 			for (const listener of this.loadedListeners) listener();
 
-			if (settings.data.backgroundAnalysis) {
+			if (vb.kind === 'utau' && settings.data.backgroundAnalysis) {
 				this.warmingUp = true;
 				(await getEngine()).warmUp(() => {
 					this.warmingUp = false;
@@ -71,6 +89,7 @@ class VoicebankState {
 	}
 
 	async analyzeAll() {
+		if (this.current?.kind !== 'utau') return;
 		const engine = await getEngine();
 		this.warmingUp = true;
 		engine.warmUp(() => (this.warmingUp = false));
