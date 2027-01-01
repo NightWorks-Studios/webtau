@@ -1,5 +1,6 @@
+import { stripCommonRoot } from '#lib/voicebank/svpk';
 import type { Voicebank } from '#lib/voicebank/types';
-import { buildExplicitScoreFromRenderNotes } from './rynthv-phonemes';
+import { buildExplicitScoreFromRenderNotes, buildSvpJsonFromRenderNotes } from './rynthv-phonemes';
 import { rynthvState } from './rynthv-state.svelte';
 import type { RendererBackend, RenderHooks, RenderJob, RenderNote, RenderOutcome } from './types';
 
@@ -11,6 +12,7 @@ interface WorkerResponse {
 	variant?: 'threads' | 'simd';
 	simd128?: boolean;
 	threads?: number;
+	mountedCount?: number;
 	pcm?: Float32Array;
 	timingsJson?: string;
 	elapsedMs?: number;
@@ -62,60 +64,114 @@ class RynthvWorkerClient {
 	}
 }
 
+function resolveAppBaseUrl(): string {
+	const baseHref =
+		typeof document !== 'undefined' && document.baseURI
+			? document.baseURI
+			: typeof location !== 'undefined'
+				? location.href
+				: 'http://localhost/';
+	return new URL('./', baseHref).href.replace(/\/+$/, '');
+}
+
+const sharedClient = new RynthvWorkerClient();
+
+/**
+ * Mounts shared SV Flat model files or Synthesizer V pronunciation dictionaries into the WASM VFS.
+ */
+export async function mountRynthvSharedResources(
+	kind: 'flat-models' | 'dictionaries',
+	files: File[]
+): Promise<number> {
+	const rawPaths = files.map((f) => f.webkitRelativePath || f.name);
+	const stripped = stripCommonRoot(rawPaths);
+	const payload = await Promise.all(
+		files.map(async (f, i) => ({
+			path: stripped[i] || f.name,
+			data: new Uint8Array(await f.arrayBuffer())
+		}))
+	);
+	const res = await sharedClient.call({
+		type: 'mountSharedResources',
+		baseUrl: resolveAppBaseUrl(),
+		kind,
+		files: payload
+	});
+	const count = res.mountedCount ?? payload.length;
+	if (kind === 'flat-models') rynthvState.runtime.flatModelFiles = count;
+	else rynthvState.runtime.dictionaryFiles = count;
+	return count;
+}
+
 export function createRynthvRenderer(): RendererBackend {
-	const client = new RynthvWorkerClient();
 	let activeRenderSeq = 0;
 
 	return {
 		id: 'rynthv',
-		name: 'RynthV Neural (WASM)',
-		description: 'Synthesizer V neural synthesis (.svpk / .nofs / .dnni) powered by RynthV WASM.',
+		name: 'RynthV (WASM)',
+		description:
+			'Synthesizer V synthesis (SV1 AI, SV2 AI/AI2, R1/R2 STD, SV Flat) powered by RynthV WASM.',
 
 		supports: (vb: Voicebank) => vb.kind === 'rynthv' && Boolean(vb.rynthv),
 
 		async load(vb: Voicebank) {
 			if (!vb.rynthv) throw new Error('Missing RynthV voicebank payload.');
-			const baseHref =
-				typeof document !== 'undefined' && document.baseURI
-					? document.baseURI
-					: typeof location !== 'undefined'
-						? location.href
-						: 'http://localhost/';
-			const baseUrl = new URL('./', baseHref).href.replace(/\/+$/, '');
-			const res = await client.call({
+			const res = await sharedClient.call({
 				type: 'loadVoice',
-				baseUrl,
+				baseUrl: resolveAppBaseUrl(),
 				format: vb.rynthv.format,
 				name: vb.rynthv.nofsName || vb.name,
 				nofsBytes: vb.rynthv.nofsBytes,
-				dnniFiles: vb.rynthv.dnniFiles
+				dnniFiles: vb.rynthv.dnniFiles,
+				vfsFiles: vb.rynthv.vfsFiles
 			});
 
 			let family = 'Neural';
+			let isStandard = false;
 			let defaultLang = 'mandarin';
+			let supportedLanguages: string[] = [];
+			let vocalModes: string[] = [];
 			if (res.infoJson) {
 				try {
 					const parsed = JSON.parse(res.infoJson) as {
 						family?: string;
+						is_standard?: boolean;
 						default_language?: string;
+						supported_languages?: string[];
+						vocal_modes?: string[];
 					};
 					if (parsed.family) family = parsed.family;
+					isStandard = Boolean(parsed.is_standard);
 					if (parsed.default_language) defaultLang = parsed.default_language;
+					if (Array.isArray(parsed.supported_languages)) {
+						supportedLanguages = parsed.supported_languages;
+					}
+					if (Array.isArray(parsed.vocal_modes)) vocalModes = parsed.vocal_modes;
 				} catch {
 					/* ignore malformed metadata */
 				}
 			}
-			vb.rynthv.voiceFamily = family;
+
+			vb.rynthv.voiceFamily = isStandard ? `${family || 'STD'} (Standard)` : family;
+			vb.rynthv.isStandard = isStandard;
 			vb.rynthv.defaultLanguage = defaultLang;
+			vb.rynthv.supportedLanguages = supportedLanguages;
+			vb.rynthv.vocalModes = vocalModes;
 
 			rynthvState.runtime.loaded = true;
 			rynthvState.runtime.variant = res.variant ?? 'simd';
 			rynthvState.runtime.simd128 = Boolean(res.simd128);
 			rynthvState.runtime.threads = res.threads ?? 1;
-			rynthvState.applyVoiceDefaults(family, defaultLang);
+			rynthvState.applyVoiceMetadata({
+				voiceFamily: vb.rynthv.voiceFamily,
+				isStandard,
+				defaultLanguage: defaultLang,
+				supportedLanguages,
+				vocalModes
+			});
 		},
 
-		render(notes: RenderNote[], _tempo: number, hooks?: RenderHooks): RenderJob {
+		render(notes: RenderNote[], tempo: number, hooks?: RenderHooks): RenderJob {
 			const seq = ++activeRenderSeq;
 			let cancelled = false;
 
@@ -137,28 +193,38 @@ export function createRynthvRenderer(): RendererBackend {
 				}
 
 				hooks?.onSynthesize?.(0, notes.length);
-				const score = buildExplicitScoreFromRenderNotes(notes, rynthvState.params.language);
-				if (!score.notes.length) {
-					return {
-						pcm: new Float32Array(0),
-						report: {
-							total: notes.length,
-							rendered: 0,
-							cached: 0,
-							skipped_rests: notes.length,
-							missing_alias: [],
-							missing_features: [],
-							errors: [],
-							spans: []
-						}
-					};
-				}
 
-				const res = await client.call({
-					type: 'render',
-					scoreJson: JSON.stringify(score),
-					optionsJson: rynthvState.toOptionsJson()
-				});
+				let res: WorkerResponse;
+				if (rynthvState.runtime.isStandard) {
+					const svpJson = buildSvpJsonFromRenderNotes(notes, tempo, rynthvState.params.language);
+					res = await sharedClient.call({ type: 'render', svpJson });
+				} else {
+					const score = buildExplicitScoreFromRenderNotes(
+						notes,
+						rynthvState.params.language,
+						rynthvState.params.vocalModes
+					);
+					if (!score.notes.length) {
+						return {
+							pcm: new Float32Array(0),
+							report: {
+								total: notes.length,
+								rendered: 0,
+								cached: 0,
+								skipped_rests: notes.length,
+								missing_alias: [],
+								missing_features: [],
+								errors: [],
+								spans: []
+							}
+						};
+					}
+					res = await sharedClient.call({
+						type: 'render',
+						scoreJson: JSON.stringify(score),
+						optionsJson: rynthvState.toOptionsJson()
+					});
+				}
 
 				if (cancelled || seq !== activeRenderSeq) return null;
 
@@ -202,7 +268,7 @@ export function createRynthvRenderer(): RendererBackend {
 		},
 
 		dispose() {
-			client.dispose();
+			sharedClient.dispose();
 		}
 	};
 }

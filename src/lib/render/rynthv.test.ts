@@ -2,11 +2,17 @@ import { describe, expect, it } from 'vitest';
 import JSZip from 'jszip';
 import {
 	buildExplicitScoreFromRenderNotes,
+	buildSvpJsonFromRenderNotes,
 	resampleAndAlignTo44100,
 	resolvePhonesForLyric,
 	WEBTAU_SAMPLE_RATE
 } from './rynthv-phonemes';
-import { buildRynthvVoicebank, extractSvpkEntries, isRynthvPaths } from '#lib/voicebank/svpk';
+import {
+	buildRynthvVoicebank,
+	extractSvpkEntries,
+	isRynthvPaths,
+	stripCommonRoot
+} from '#lib/voicebank/svpk';
 import { BLICKS_PER_BEAT, parseSvp } from '#lib/io/svp';
 import type { RenderNote } from './types';
 
@@ -49,14 +55,15 @@ describe('RynthV phonemes & ExplicitScore', () => {
 		});
 	});
 
-	it('builds ExplicitScore with silence separators for gaps > 40ms and skips rest notes', () => {
+	it('builds ExplicitScore with silence separators, skips rests, and attaches non-zero vocal_modes', () => {
 		const score = buildExplicitScoreFromRenderNotes(
 			[
 				makeRenderNote({ alias: '你', start_time: 500, duration: 500, pitch: 72 }),
 				makeRenderNote({ alias: 'R', start_time: 1000, duration: 200, pitch: 72 }),
 				makeRenderNote({ alias: '好', start_time: 1200, duration: 600, pitch: 74 })
 			],
-			'mandarin'
+			'mandarin',
+			{ Soft: 0.75, Power: 0 }
 		);
 
 		expect(score.start_seconds).toBeCloseTo(0.5, 5);
@@ -66,6 +73,29 @@ describe('RynthV phonemes & ExplicitScore', () => {
 		expect(score.notes[1].phones[0].token).toBe('sil');
 		expect(score.notes[1].duration_seconds).toBeCloseTo(0.2, 5);
 		expect(score.notes[2].phones.map((p) => p.token)).toEqual(['x', 'AU']);
+		expect(score.vocal_modes).toEqual({ Soft: 0.75 });
+	});
+
+	it('builds valid SVP JSON for R1/R2 STD synthesis', () => {
+		const svpJson = buildSvpJsonFromRenderNotes(
+			[
+				makeRenderNote({ alias: '你', start_time: 500, duration: 500, pitch: 72 }),
+				makeRenderNote({ alias: '/x AU', start_time: 1000, duration: 500, pitch: 74 })
+			],
+			120,
+			'mandarin'
+		);
+		const parsed = parseSvp(svpJson);
+		expect(parsed.tempos).toEqual([{ tick: 0, bpm: 120 }]);
+		expect(parsed.tracks).toHaveLength(1);
+		expect(parsed.tracks[0].notes).toHaveLength(2);
+		expect(parsed.tracks[0].notes[0]).toMatchObject({ tick: 480, length: 480, pitch: 72 });
+		expect(parsed.tracks[0].notes[1]).toMatchObject({
+			tick: 960,
+			length: 480,
+			pitch: 74,
+			lyric: '/x AU'
+		});
 	});
 });
 
@@ -90,6 +120,17 @@ describe('resampleAndAlignTo44100', () => {
 });
 
 describe('SVPK extractor & RynthV voicebank loader', () => {
+	it('detects SV1, SV2, R1/R2 STD, and SV Flat voicebanks while skipping UTAU WAV folders', () => {
+		expect(isRynthvPaths(['voice.nofs'])).toBe(true);
+		expect(isRynthvPaths(['model.dnni'])).toBe(true);
+		expect(isRynthvPaths(['Eleanor/db-config', 'Eleanor/voice.dvqm'])).toBe(true);
+		expect(isRynthvPaths(['FlatVoice/manifest.json', 'FlatVoice/tensors.dds'])).toBe(true);
+		expect(isRynthvPaths(['UtauBank/oto.ini', 'UtauBank/a.wav', 'UtauBank/manifest.json'])).toBe(
+			false
+		);
+		expect(stripCommonRoot(['Root/a.bin', 'Root/sub/b.bin'])).toEqual(['a.bin', 'sub/b.bin']);
+	});
+
 	it('extracts ZIP entries behind a 264-byte SVPK header prefix', async () => {
 		const zip = new JSZip();
 		zip.file('voice.nofs', new Uint8Array([1, 2, 3, 4]));
@@ -116,6 +157,27 @@ describe('SVPK extractor & RynthV voicebank loader', () => {
 		expect(vb.name).toBe('Test Singer AI');
 		expect(vb.rynthv?.format).toBe('nofs');
 		expect(vb.rynthv?.nofsBytes?.byteLength).toBe(4);
+	});
+
+	it('packages R1/R2 STD and SV Flat folders into VFS voicebank format', async () => {
+		const entries = [
+			{
+				path: 'MyStd/db-config',
+				size: 2,
+				read: async () => new Uint8Array([0x7b, 0x7d]),
+				blob: async () => new Blob([new Uint8Array([0x7b, 0x7d])])
+			},
+			{
+				path: 'MyStd/voice.dvqm',
+				size: 3,
+				read: async () => new Uint8Array([9, 8, 7]),
+				blob: async () => new Blob([new Uint8Array([9, 8, 7])])
+			}
+		];
+		const vb = await buildRynthvVoicebank(entries, 'MyStd', 'seed-std', () => {});
+		expect(vb.kind).toBe('rynthv');
+		expect(vb.rynthv?.format).toBe('vfs');
+		expect(vb.rynthv?.vfsFiles?.map((f) => f.path)).toEqual(['db-config', 'voice.dvqm']);
 	});
 });
 

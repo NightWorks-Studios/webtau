@@ -9,15 +9,19 @@ export interface SampleFile {
 	read(): Promise<Uint8Array<ArrayBuffer>>;
 }
 
-/** Neural voicebank payload loaded from a .svpk archive, .nofs file, or .dnni folder. */
+/** Voicebank payload loaded from .svpk, .nofs, .dnni, R1/R2 STD, or SV Flat folders. */
 export interface RynthvVoiceData {
-	format: 'nofs' | 'dnni';
+	format: 'nofs' | 'dnni' | 'vfs';
 	nofsName?: string;
 	nofsBytes?: Uint8Array<ArrayBuffer>;
 	dnniFiles?: { name: string; data: Uint8Array<ArrayBuffer> }[];
+	vfsFiles?: { path: string; data: Uint8Array<ArrayBuffer> }[];
 	packageConfig?: Record<string, unknown> | null;
 	voiceFamily?: string;
+	isStandard?: boolean;
 	defaultLanguage?: string;
+	supportedLanguages?: string[];
+	vocalModes?: string[];
 }
 
 export interface Voicebank {

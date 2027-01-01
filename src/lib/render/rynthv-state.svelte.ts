@@ -11,6 +11,7 @@ export interface RynthvParameters {
 	consonant_duration: number;
 	unison_count: number;
 	unison_spacing: number;
+	vocalModes: Record<string, number>;
 }
 
 export interface RynthvTimings {
@@ -27,12 +28,17 @@ export interface RynthvRuntimeInfo {
 	simd128: boolean;
 	threads: number;
 	voiceFamily: string;
+	isStandard: boolean;
 	defaultLanguage: string;
+	supportedLanguages: string[];
+	availableVocalModes: string[];
+	flatModelFiles: number;
+	dictionaryFiles: number;
 	lastRenderMs: number | null;
 	lastTimings: RynthvTimings | null;
 }
 
-const DEFAULT_PARAMS: RynthvParameters = {
+const DEFAULT_PARAMS: Omit<RynthvParameters, 'vocalModes'> = {
 	language: 'mandarin',
 	loudness: 0,
 	tension: 0,
@@ -46,7 +52,7 @@ const DEFAULT_PARAMS: RynthvParameters = {
 };
 
 class RynthvState {
-	params = $state<RynthvParameters>({ ...DEFAULT_PARAMS });
+	params = $state<RynthvParameters>({ ...DEFAULT_PARAMS, vocalModes: {} });
 	/** Bumped whenever any synthesis parameter changes so playback invalidates cached audio. */
 	revision = $state(0);
 	runtime = $state<RynthvRuntimeInfo>({
@@ -55,29 +61,58 @@ class RynthvState {
 		simd128: false,
 		threads: 1,
 		voiceFamily: '',
+		isStandard: false,
 		defaultLanguage: 'mandarin',
+		supportedLanguages: [],
+		availableVocalModes: [],
+		flatModelFiles: 0,
+		dictionaryFiles: 0,
 		lastRenderMs: null,
 		lastTimings: null
 	});
 
-	set<K extends keyof RynthvParameters>(key: K, value: RynthvParameters[K]) {
+	set<K extends Exclude<keyof RynthvParameters, 'vocalModes'>>(key: K, value: RynthvParameters[K]) {
 		if (this.params[key] === value) return;
 		this.params[key] = value;
 		this.revision++;
 	}
 
+	setVocalMode(mode: string, value: number) {
+		const clamped = Math.max(0, Math.min(1.5, value));
+		if (this.params.vocalModes[mode] === clamped) return;
+		this.params.vocalModes = { ...this.params.vocalModes, [mode]: clamped };
+		this.revision++;
+	}
+
 	resetParameters() {
+		const resetModes: Record<string, number> = {};
+		for (const m of this.runtime.availableVocalModes) resetModes[m] = 0;
 		this.params = {
 			...DEFAULT_PARAMS,
-			language: this.params.language
+			language: this.params.language,
+			vocalModes: resetModes
 		};
 		this.revision++;
 	}
 
-	applyVoiceDefaults(voiceFamily: string, defaultLanguage: string) {
-		this.runtime.voiceFamily = voiceFamily;
-		this.runtime.defaultLanguage = defaultLanguage;
-		const normalized = defaultLanguage.toLowerCase();
+	applyVoiceMetadata(meta: {
+		voiceFamily: string;
+		isStandard: boolean;
+		defaultLanguage: string;
+		supportedLanguages: string[];
+		vocalModes: string[];
+	}) {
+		this.runtime.voiceFamily = meta.voiceFamily;
+		this.runtime.isStandard = meta.isStandard;
+		this.runtime.defaultLanguage = meta.defaultLanguage;
+		this.runtime.supportedLanguages = meta.supportedLanguages;
+		this.runtime.availableVocalModes = meta.vocalModes;
+
+		const nextModes: Record<string, number> = {};
+		for (const m of meta.vocalModes) nextModes[m] = 0;
+		this.params.vocalModes = nextModes;
+
+		const normalized = meta.defaultLanguage.toLowerCase();
 		if (
 			normalized === 'mandarin' ||
 			normalized === 'japanese' ||

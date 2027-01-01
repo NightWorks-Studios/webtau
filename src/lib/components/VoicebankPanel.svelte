@@ -5,11 +5,15 @@
 	import { settings } from '#lib/state/settings.svelte';
 	import { ui } from '#lib/state/ui.svelte';
 	import { edit } from '#lib/state/commands';
+	import { mountRynthvSharedResources } from '#lib/render/rynthv';
 	import { rynthvState } from '#lib/render/rynthv-state.svelte';
 	import type { RynthvLanguage } from '#lib/render/rynthv-phonemes';
 
 	let archiveInput = $state<HTMLInputElement>();
 	let folderInput = $state<HTMLInputElement>();
+	let flatModelsInput = $state<HTMLInputElement>();
+	let dictsInput = $state<HTMLInputElement>();
+	let mountingShared = $state(false);
 	let query = $state('');
 
 	const vb = $derived(voicebank.current);
@@ -29,6 +33,27 @@
 		const files = [...(input.files ?? [])];
 		input.value = '';
 		if (files.length) void voicebank.load(files);
+	}
+
+	async function chosenShared(kind: 'flat-models' | 'dictionaries', e: Event) {
+		const input = e.currentTarget as HTMLInputElement;
+		const files = [...(input.files ?? [])];
+		input.value = '';
+		if (!files.length || mountingShared) return;
+		mountingShared = true;
+		try {
+			const count = await mountRynthvSharedResources(kind, files);
+			ui.toast(
+				kind === 'flat-models'
+					? `Mounted ${count} SV Flat model file(s) to VFS.`
+					: `Mounted ${count} dictionary file(s) to VFS.`,
+				'success'
+			);
+		} catch (err) {
+			ui.error(err instanceof Error ? err.message : 'Failed to mount shared resources.');
+		} finally {
+			mountingShared = false;
+		}
 	}
 
 	function useAlias(alias: string) {
@@ -56,6 +81,11 @@
 		if (Number.isFinite(v)) rynthvState.set(key, v);
 	}
 
+	function setVocalMode(mode: string, e: Event) {
+		const v = Number((e.currentTarget as HTMLInputElement).value);
+		if (Number.isFinite(v)) rynthvState.setVocalMode(mode, v);
+	}
+
 	function setLang(e: Event) {
 		const v = (e.currentTarget as HTMLSelectElement).value as RynthvLanguage;
 		rynthvState.set('language', v);
@@ -78,6 +108,20 @@
 			onchange={chosen}
 		/>
 		<input bind:this={folderInput} type="file" webkitdirectory hidden onchange={chosen} />
+		<input
+			bind:this={flatModelsInput}
+			type="file"
+			webkitdirectory
+			hidden
+			onchange={(e) => chosenShared('flat-models', e)}
+		/>
+		<input
+			bind:this={dictsInput}
+			type="file"
+			webkitdirectory
+			hidden
+			onchange={(e) => chosenShared('dictionaries', e)}
+		/>
 	</div>
 	<p class="hint">…or drop a voicebank (.svpk, .nofs, .zip, or folder) anywhere on the window.</p>
 
@@ -135,135 +179,159 @@
 				</p>
 			</section>
 
-			<section class="rynthv-section">
-				<div class="sec-head">
-					<h3>Voice Parameters</h3>
-					<button class="reset-btn" onclick={() => rynthvState.resetParameters()}>Reset</button>
-				</div>
+			{#if !rRuntime.isStandard}
+				{#if rRuntime.availableVocalModes.length}
+					<section class="rynthv-section">
+						<div class="sec-head">
+							<h3>Vocal Modes</h3>
+						</div>
+						{#each rRuntime.availableVocalModes as mode (mode)}
+							<label class="param">
+								<span>{mode}</span>
+								<span class="val">{Math.round((rParams.vocalModes[mode] ?? 0) * 100)}%</span>
+								<input
+									type="range"
+									min="0"
+									max="1.5"
+									step="0.05"
+									value={rParams.vocalModes[mode] ?? 0}
+									oninput={(e) => setVocalMode(mode, e)}
+								/>
+							</label>
+						{/each}
+					</section>
+				{/if}
 
-				<label class="param">
-					<span>Loudness</span>
-					<span class="val">{rParams.loudness.toFixed(1)} dB</span>
-					<input
-						type="range"
-						min="-12"
-						max="12"
-						step="0.5"
-						value={rParams.loudness}
-						oninput={(e) => setNum('loudness', e)}
-					/>
-				</label>
+				<section class="rynthv-section">
+					<div class="sec-head">
+						<h3>Voice Parameters</h3>
+						<button class="reset-btn" onclick={() => rynthvState.resetParameters()}>Reset</button>
+					</div>
 
-				<label class="param">
-					<span>Tension</span>
-					<span class="val">{rParams.tension.toFixed(2)}</span>
-					<input
-						type="range"
-						min="-1"
-						max="1"
-						step="0.05"
-						value={rParams.tension}
-						oninput={(e) => setNum('tension', e)}
-					/>
-				</label>
+					<label class="param">
+						<span>Loudness</span>
+						<span class="val">{rParams.loudness.toFixed(1)} dB</span>
+						<input
+							type="range"
+							min="-12"
+							max="12"
+							step="0.5"
+							value={rParams.loudness}
+							oninput={(e) => setNum('loudness', e)}
+						/>
+					</label>
 
-				<label class="param">
-					<span>Breathiness</span>
-					<span class="val">{rParams.breathiness.toFixed(2)}</span>
-					<input
-						type="range"
-						min="-1"
-						max="1"
-						step="0.05"
-						value={rParams.breathiness}
-						oninput={(e) => setNum('breathiness', e)}
-					/>
-				</label>
+					<label class="param">
+						<span>Tension</span>
+						<span class="val">{rParams.tension.toFixed(2)}</span>
+						<input
+							type="range"
+							min="-1"
+							max="1"
+							step="0.05"
+							value={rParams.tension}
+							oninput={(e) => setNum('tension', e)}
+						/>
+					</label>
 
-				<label class="param">
-					<span>Gender</span>
-					<span class="val">{rParams.gender.toFixed(2)}</span>
-					<input
-						type="range"
-						min="-1"
-						max="1"
-						step="0.05"
-						value={rParams.gender}
-						oninput={(e) => setNum('gender', e)}
-					/>
-				</label>
+					<label class="param">
+						<span>Breathiness</span>
+						<span class="val">{rParams.breathiness.toFixed(2)}</span>
+						<input
+							type="range"
+							min="-1"
+							max="1"
+							step="0.05"
+							value={rParams.breathiness}
+							oninput={(e) => setNum('breathiness', e)}
+						/>
+					</label>
 
-				<label class="param">
-					<span>Tone Shift</span>
-					<span class="val">{Math.round(rParams.tone_shift)} ct</span>
-					<input
-						type="range"
-						min="-400"
-						max="400"
-						step="10"
-						value={rParams.tone_shift}
-						oninput={(e) => setNum('tone_shift', e)}
-					/>
-				</label>
+					<label class="param">
+						<span>Gender</span>
+						<span class="val">{rParams.gender.toFixed(2)}</span>
+						<input
+							type="range"
+							min="-1"
+							max="1"
+							step="0.05"
+							value={rParams.gender}
+							oninput={(e) => setNum('gender', e)}
+						/>
+					</label>
 
-				<label class="param">
-					<span>Consonant Strength</span>
-					<span class="val">{rParams.consonant_strength.toFixed(2)}</span>
-					<input
-						type="range"
-						min="-0.5"
-						max="0.5"
-						step="0.05"
-						value={rParams.consonant_strength}
-						oninput={(e) => setNum('consonant_strength', e)}
-					/>
-				</label>
+					<label class="param">
+						<span>Tone Shift</span>
+						<span class="val">{Math.round(rParams.tone_shift)} ct</span>
+						<input
+							type="range"
+							min="-400"
+							max="400"
+							step="10"
+							value={rParams.tone_shift}
+							oninput={(e) => setNum('tone_shift', e)}
+						/>
+					</label>
 
-				<label class="param">
-					<span>Consonant Duration</span>
-					<span class="val">{rParams.consonant_duration.toFixed(2)}</span>
-					<input
-						type="range"
-						min="-0.9"
-						max="0.9"
-						step="0.05"
-						value={rParams.consonant_duration}
-						oninput={(e) => setNum('consonant_duration', e)}
-					/>
-				</label>
-			</section>
+					<label class="param">
+						<span>Consonant Strength</span>
+						<span class="val">{rParams.consonant_strength.toFixed(2)}</span>
+						<input
+							type="range"
+							min="-0.5"
+							max="0.5"
+							step="0.05"
+							value={rParams.consonant_strength}
+							oninput={(e) => setNum('consonant_strength', e)}
+						/>
+					</label>
 
-			<section class="rynthv-section">
-				<div class="sec-head">
-					<h3>Unison</h3>
-				</div>
+					<label class="param">
+						<span>Consonant Duration</span>
+						<span class="val">{rParams.consonant_duration.toFixed(2)}</span>
+						<input
+							type="range"
+							min="-0.9"
+							max="0.9"
+							step="0.05"
+							value={rParams.consonant_duration}
+							oninput={(e) => setNum('consonant_duration', e)}
+						/>
+					</label>
+				</section>
 
-				<label class="param">
-					<span>Voices</span>
-					<span class="val">{rParams.unison_count}</span>
-					<input
-						type="range"
-						min="1"
-						max="5"
-						step="1"
-						value={rParams.unison_count}
-						oninput={(e) => setNum('unison_count', e)}
-					/>
-				</label>
+				<section class="rynthv-section">
+					<div class="sec-head">
+						<h3>Unison</h3>
+					</div>
 
-				<label class="param">
-					<span>Spacing</span>
-					<span class="val">{rParams.unison_spacing.toFixed(2)}</span>
-					<input
-						type="range"
-						min="0"
-						max="1"
-						step="0.05"
-						value={rParams.unison_spacing}
-						oninput={(e) => setNum('unison_spacing', e)}
-					/>
-				</label>
-			</section>
+					<label class="param">
+						<span>Voices</span>
+						<span class="val">{rParams.unison_count}</span>
+						<input
+							type="range"
+							min="1"
+							max="5"
+							step="1"
+							value={rParams.unison_count}
+							oninput={(e) => setNum('unison_count', e)}
+						/>
+					</label>
+
+					<label class="param">
+						<span>Spacing</span>
+						<span class="val">{rParams.unison_spacing.toFixed(2)}</span>
+						<input
+							type="range"
+							min="0"
+							max="1"
+							step="0.05"
+							value={rParams.unison_spacing}
+							oninput={(e) => setNum('unison_spacing', e)}
+						/>
+					</label>
+				</section>
+			{/if}
 		{:else}
 			<section>
 				<h3>Sample analysis</h3>
@@ -321,10 +389,28 @@
 			<Icon name="mic" size={30} />
 			<p>No voicebank loaded</p>
 			<span class="hint"
-				>Supports Synthesizer V (.svpk / .nofs / .dnni) via RynthV WASM and UTAU (.zip / folder).</span
+				>Supports Synthesizer V (SV1 AI, SV2 AI/AI2, R1/R2 STD, SV Flat) via RynthV WASM and UTAU
+				(.zip / folder).</span
 			>
 		</div>
 	{/if}
+
+	<details class="shared-box">
+		<summary>SV Flat Models & Dictionaries</summary>
+		<div class="shared-body">
+			<p class="hint">
+				For SV Flat voicebanks, mount the shared Flat models folder first before opening the voice.
+			</p>
+			<div class="shared-actions">
+				<button class="btn" disabled={mountingShared} onclick={() => flatModelsInput?.click()}>
+					Flat Models{rRuntime.flatModelFiles ? ` (${rRuntime.flatModelFiles})` : ''}
+				</button>
+				<button class="btn" disabled={mountingShared} onclick={() => dictsInput?.click()}>
+					Dictionaries{rRuntime.dictionaryFiles ? ` (${rRuntime.dictionaryFiles})` : ''}
+				</button>
+			</div>
+		</div>
+	</details>
 </div>
 
 <style>
@@ -449,6 +535,33 @@
 		grid-column: 1 / -1;
 		width: 100%;
 		accent-color: var(--accent);
+	}
+	.shared-box {
+		border: 1px solid var(--border);
+		border-radius: 10px;
+		padding: 8px 10px;
+		background: var(--surface);
+		font-size: 12px;
+	}
+	.shared-box summary {
+		cursor: pointer;
+		color: var(--muted);
+		font-weight: 600;
+		user-select: none;
+	}
+	.shared-body {
+		display: grid;
+		gap: 8px;
+		margin-top: 8px;
+	}
+	.shared-actions {
+		display: flex;
+		gap: 6px;
+	}
+	.shared-actions .btn {
+		flex: 1;
+		font-size: 12px;
+		padding: 6px 8px;
 	}
 	.meter {
 		height: 8px;

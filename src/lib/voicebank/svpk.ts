@@ -114,10 +114,62 @@ export async function entriesFromSvpk(file: File, status: StatusFn): Promise<Ent
 	return entries;
 }
 
+function normPath(path: string): string {
+	return path.replace(/\\/g, '/').replace(/^\/+/, '');
+}
+
+function baseOf(path: string): string {
+	const p = normPath(path);
+	return p.slice(p.lastIndexOf('/') + 1).toLowerCase();
+}
+
+/**
+ * Strips a single common leading folder prefix (e.g. `MyVoice/...` -> `...`)
+ * so `VoiceInventory::load('/vfs/voice')` finds manifests and configs at root.
+ */
+export function stripCommonRoot(paths: string[]): string[] {
+	const normed = paths.map(normPath);
+	if (!normed.length) return normed;
+	const firstSlash = normed[0].indexOf('/');
+	if (firstSlash <= 0) return normed;
+	const prefix = normed[0].slice(0, firstSlash + 1);
+	if (normed.every((p) => p.startsWith(prefix))) {
+		return normed.map((p) => p.slice(prefix.length));
+	}
+	return normed;
+}
+
+/**
+ * Detects Synthesizer V voicebanks of all generations:
+ * - SV1 AI (`.nofs`)
+ * - SV2 AI / AI2 (`.dnni`)
+ * - R1 STD / R2 STD (`db-config`, `package-config`, `.dvqm`, `.llsm`, `.svdb`, `.ddb`)
+ * - SV Flat / Materialized Flat (`manifest.json` without UTAU `.wav` files)
+ */
 export function isRynthvPaths(paths: string[]): boolean {
+	const hasWav = paths.some((p) => p.toLowerCase().endsWith('.wav'));
 	return paths.some((p) => {
 		const lower = p.toLowerCase();
-		return lower.endsWith('.nofs') || lower.endsWith('.dnni');
+		const base = baseOf(p);
+		if (
+			lower.endsWith('.nofs') ||
+			lower.endsWith('.dnni') ||
+			lower.endsWith('.dvqm') ||
+			lower.endsWith('.llsm') ||
+			lower.endsWith('.svdb') ||
+			lower.endsWith('.ddb') ||
+			base === 'package-config' ||
+			base === 'package-config.json' ||
+			base === 'db-config' ||
+			base === 'db-config.json'
+		) {
+			return true;
+		}
+		// Materialized Flat / STD profile manifests (skip if folder is actually an UTAU WAV bank)
+		if (!hasWav && (base === 'manifest.json' || base === 'profile.json')) {
+			return true;
+		}
+		return false;
 	});
 }
 
@@ -127,25 +179,34 @@ export async function buildRynthvVoicebank(
 	fingerprintSeed: string,
 	status: StatusFn
 ): Promise<Voicebank> {
-	status('Reading RynthV neural voicebank…');
+	status('Reading Synthesizer V voicebank…');
 
 	let nofsEntry: Entry | null = null;
 	const dnniEntries: Entry[] = [];
 	let profileEntry: Entry | null = null;
 	let configEntry: Entry | null = null;
+	let hasManifestOrStd = false;
 
 	for (const entry of entries) {
 		const lower = entry.path.toLowerCase();
+		const base = baseOf(entry.path);
 		if (lower.endsWith('.nofs') && !nofsEntry) nofsEntry = entry;
 		else if (lower.endsWith('.dnni')) dnniEntries.push(entry);
-		else if (lower.endsWith('profile.png') || lower.endsWith('avatar.png')) profileEntry = entry;
-		else if (lower.endsWith('package-config') || lower.endsWith('package-config.json')) {
-			configEntry = entry;
-		}
-	}
+		else if (base === 'profile.png' || base === 'avatar.png') profileEntry = entry;
+		else if (base === 'package-config' || base === 'package-config.json') configEntry = entry;
 
-	if (!nofsEntry && !dnniEntries.length) {
-		throw new Error('No .nofs or .dnni neural voicebank files were found.');
+		if (
+			lower.endsWith('.dvqm') ||
+			lower.endsWith('.llsm') ||
+			lower.endsWith('.svdb') ||
+			lower.endsWith('.ddb') ||
+			base === 'db-config' ||
+			base === 'db-config.json' ||
+			base === 'manifest.json' ||
+			base === 'profile.json'
+		) {
+			hasManifestOrStd = true;
+		}
 	}
 
 	let packageConfig: Record<string, unknown> | null = null;
@@ -175,7 +236,8 @@ export async function buildRynthvVoicebank(
 	let rynthv: RynthvVoiceData;
 	let hashParts: string[];
 
-	if (nofsEntry) {
+	if (nofsEntry && !hasManifestOrStd && !dnniEntries.length) {
+		// Fast path: standard SV1 AI single .nofs voicebank
 		const nofsBytes = await nofsEntry.read();
 		rynthv = {
 			format: 'nofs',
@@ -184,10 +246,11 @@ export async function buildRynthvVoicebank(
 			packageConfig
 		};
 		hashParts = [`${nofsEntry.path}:${nofsBytes.byteLength}`];
-	} else {
+	} else if (dnniEntries.length && !hasManifestOrStd && !nofsEntry) {
+		// Fast path: SV2 AI / AI2 .dnni voicebank
 		const dnniFiles = await Promise.all(
 			dnniEntries.map(async (e) => ({
-				name: e.path.replace(/\\/g, '/').split('/').pop() ?? e.path,
+				name: normPath(e.path).split('/').pop() ?? e.path,
 				data: await e.read()
 			}))
 		);
@@ -197,6 +260,21 @@ export async function buildRynthvVoicebank(
 			packageConfig
 		};
 		hashParts = dnniFiles.map((f) => `${f.name}:${f.data.byteLength}`).sort();
+	} else {
+		// Universal VFS path: R1 STD, R2 STD, SV Flat, Materialized Flat, or hybrid archives
+		const strippedPaths = stripCommonRoot(entries.map((e) => e.path));
+		const vfsFiles = await Promise.all(
+			entries.map(async (e, idx) => ({
+				path: strippedPaths[idx] || normPath(e.path),
+				data: await e.read()
+			}))
+		);
+		rynthv = {
+			format: 'vfs',
+			vfsFiles,
+			packageConfig
+		};
+		hashParts = vfsFiles.map((f) => `${f.path}:${f.data.byteLength}`).sort();
 	}
 
 	const id = hashString(`rynthv|${fingerprintSeed}|${hashParts.join(',')}`);

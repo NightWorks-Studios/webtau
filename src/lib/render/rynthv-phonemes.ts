@@ -1,3 +1,4 @@
+import { BLICKS_PER_BEAT } from '#lib/io/svp';
 import type { RenderNote } from './types';
 
 export type RynthvLanguage = 'mandarin' | 'japanese' | 'english' | 'cantonese' | 'spanish';
@@ -319,6 +320,7 @@ export interface ExplicitScore {
 	start_seconds: number;
 	visible_begin_seconds: number;
 	notes: ExplicitScoreNote[];
+	vocal_modes?: Record<string, number>;
 }
 
 /**
@@ -326,7 +328,8 @@ export interface ExplicitScore {
  */
 export function buildExplicitScoreFromRenderNotes(
 	notes: readonly RenderNote[],
-	language: RynthvLanguage = 'mandarin'
+	language: RynthvLanguage = 'mandarin',
+	vocalModes?: Record<string, number>
 ): ExplicitScore {
 	const sorted = notes
 		.map((n, index) => ({ n, index }))
@@ -375,11 +378,100 @@ export function buildExplicitScoreFromRenderNotes(
 		cursorSec += durSec;
 	}
 
-	return {
+	const score: ExplicitScore = {
 		start_seconds: startSec,
 		visible_begin_seconds: startSec,
 		notes: scoreNotes
 	};
+
+	if (vocalModes) {
+		const active: Record<string, number> = {};
+		for (const [k, v] of Object.entries(vocalModes)) {
+			if (Number.isFinite(v) && Math.abs(v) > 1e-4) active[k] = v;
+		}
+		if (Object.keys(active).length > 0) score.vocal_modes = active;
+	}
+
+	return score;
+}
+
+/**
+ * Converts WebTAU `RenderNote[]` into a Synthesizer V `.svp` JSON project string
+ * for R1 STD / R2 STD rendering via `engine.synthesize_std_svp(svpJson, 0)`.
+ */
+export function buildSvpJsonFromRenderNotes(
+	notes: readonly RenderNote[],
+	tempo = 120,
+	language: RynthvLanguage = 'mandarin'
+): string {
+	const bpm = Math.max(20, Number.isFinite(tempo) ? tempo : 120);
+	const msToBlicks = (ms: number) =>
+		Math.max(0, Math.round((ms / 1000) * (bpm / 60) * BLICKS_PER_BEAT));
+
+	const svpNotes = notes
+		.filter((n) => {
+			const l = n.alias.trim().toLowerCase();
+			return l !== 'r' && l !== 'br' && l !== '-';
+		})
+		.sort((a, b) => a.start_time - b.start_time || a.pitch - b.pitch)
+		.map((n) => {
+			const { tokens } = resolvePhonesForLyric(n.alias, language);
+			const rawLyric = n.alias.trim();
+			const lyrics =
+				rawLyric.startsWith('/') || rawLyric.startsWith('.') ? tokens.join('') : rawLyric || 'la';
+			return {
+				onset: msToBlicks(n.start_time),
+				duration: Math.max(msToBlicks(60), msToBlicks(n.duration)),
+				pitch: Math.round(n.pitch),
+				lyrics,
+				phonemes: tokens.join(' '),
+				attributes: {
+					languageOverride: language
+				}
+			};
+		});
+
+	return JSON.stringify({
+		version: 117,
+		time: {
+			meter: [{ index: 0, numerator: 4, denominator: 4 }],
+			tempo: [{ position: 0, bpm }]
+		},
+		library: [],
+		tracks: [
+			{
+				name: 'Track 1',
+				dispColor: 'ff7db235',
+				dispOrder: 0,
+				renderEnabled: true,
+				mixer: { gainDecibel: 0, pan: 0, mute: false, solo: false, display: true },
+				mainGroup: {
+					name: 'main',
+					uuid: '00000000-0000-0000-0000-000000000001',
+					parameters: {
+						pitchDelta: { mode: 'cubic', points: [] },
+						vibratoEnv: { mode: 'cubic', points: [] },
+						loudness: { mode: 'cubic', points: [] },
+						tension: { mode: 'cubic', points: [] },
+						breathiness: { mode: 'cubic', points: [] },
+						voicing: { mode: 'cubic', points: [] },
+						gender: { mode: 'cubic', points: [] }
+					},
+					notes: svpNotes
+				},
+				mainRef: {
+					groupID: '00000000-0000-0000-0000-000000000001',
+					blickOffset: 0,
+					pitchOffset: 0,
+					isInstrumental: false,
+					database: { name: '', language, phoneset: '' },
+					dictionary: '',
+					voice: {}
+				},
+				groups: []
+			}
+		]
+	});
 }
 
 export const WEBTAU_SAMPLE_RATE = 44100;
