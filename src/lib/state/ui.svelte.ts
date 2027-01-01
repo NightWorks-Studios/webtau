@@ -53,7 +53,7 @@ class UiState {
 	menu = $state<MenuRequest | null>(null);
 	toasts = $state<Toast[]>([]);
 	/** Last status line shown in the footer. */
-	status = $state('Ready');
+	status = $state('就绪');
 	/** Payload for dialogs that need one (e.g. the MIDI track picker). */
 	dialogData = $state<unknown>(null);
 	/** Set by menus to ask the piano roll to start editing a note's lyric. */

@@ -12,12 +12,12 @@
 	<span class="msg">{playback.busy ? playback.message : ui.status}</span>
 	<span class="spacer"></span>
 	{#if analyzing && analysis.total}
-		<span class="chip" title="Background analysis of samples">
-			Analyzing {analysis.ready}/{analysis.total}
+		<span class="chip" title="后台采样分析进度">
+			分析中 {analysis.ready}/{analysis.total}
 		</span>
 	{/if}
 	{#if !ui.compact}
-		<span class="chip">{voicebank.current?.name ?? 'No voicebank'}</span>
+		<span class="chip">{voicebank.current?.name ?? '未加载声库'}</span>
 		<span class="chip">{project.name}{project.dirty ? ' •' : ''}</span>
 	{/if}
 </footer>

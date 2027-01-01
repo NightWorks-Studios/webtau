@@ -45,12 +45,12 @@
 			const count = await mountRynthvSharedResources(kind, files);
 			ui.toast(
 				kind === 'flat-models'
-					? `Mounted ${count} SV Flat model file(s) to VFS.`
-					: `Mounted ${count} dictionary file(s) to VFS.`,
+					? `已挂载 ${count} 个 SV Flat 共享模型文件到虚拟文件系统。`
+					: `已挂载 ${count} 个发音字典文件到虚拟文件系统。`,
 				'success'
 			);
 		} catch (err) {
-			ui.error(err instanceof Error ? err.message : 'Failed to mount shared resources.');
+			ui.error(err instanceof Error ? err.message : '挂载共享资源失败。');
 		} finally {
 			mountingShared = false;
 		}
@@ -60,7 +60,7 @@
 		if (project.selection.size) project.updateSelected({ lyric: alias });
 		else {
 			settings.data.defaultLyric = alias;
-			ui.toast(`New notes will use “${alias}”.`);
+			ui.toast(`新建音符默认歌词已设为“${alias}”。`);
 		}
 	}
 
@@ -95,10 +95,10 @@
 <div class="panel">
 	<div class="actions">
 		<button class="btn primary" disabled={voicebank.loading} onclick={() => archiveInput?.click()}>
-			<Icon name="upload" size={18} /> Open VB
+			<Icon name="upload" size={18} /> 打开声库
 		</button>
 		<button class="btn" disabled={voicebank.loading} onclick={() => folderInput?.click()}>
-			<Icon name="folder" size={18} /> Folder
+			<Icon name="folder" size={18} /> 文件夹
 		</button>
 		<input
 			bind:this={archiveInput}
@@ -123,7 +123,7 @@
 			onchange={(e) => chosenShared('dictionaries', e)}
 		/>
 	</div>
-	<p class="hint">…or drop a voicebank (.svpk, .nofs, .zip, or folder) anywhere on the window.</p>
+	<p class="hint">…或直接将声库（.svpk / .nofs / .zip / 文件夹）拖放到窗口中。</p>
 
 	{#if voicebank.loading}
 		<div class="loading"><span class="spinner"></span> {ui.status}</div>
@@ -134,23 +134,21 @@
 			{#if vb.image}<img src={vb.image} alt="" class="portrait" />{/if}
 			<div class="meta">
 				<strong>{vb.name}</strong>
-				{#if vb.character.get('author')}<span class="muted">by {vb.character.get('author')}</span
+				{#if vb.character.get('author')}<span class="muted">作者：{vb.character.get('author')}</span
 					>{/if}
 				{#if vb.kind === 'rynthv'}
 					<span class="muted">
-						RynthV {rRuntime.voiceFamily || 'Neural'} ·
-						{rRuntime.simd128 ? 'SIMD128' : 'Scalar'} ·
-						{rRuntime.threads}T
+						RynthV {rRuntime.voiceFamily || '神经网络'} ·
+						{rRuntime.simd128 ? 'SIMD128' : '标量'} ·
+						{rRuntime.threads} 线程
 					</span>
 					{#if rRuntime.lastRenderMs !== null}
-						<span class="muted">Last synth: {Math.round(rRuntime.lastRenderMs)} ms</span>
+						<span class="muted">上次合成：{Math.round(rRuntime.lastRenderMs)} ms</span>
 					{/if}
 				{:else}
-					<span class="muted">{vb.aliases.length} aliases · {vb.samples.size} samples</span>
+					<span class="muted">{vb.aliases.length} 个别名 · {vb.samples.size} 个采样</span>
 					{#if vb.generatedOto}
-						<span class="warn"
-							><Icon name="alert" size={14} /> oto.ini generated from file names</span
-						>
+						<span class="warn"><Icon name="alert" size={14} /> 已根据文件名自动生成 oto.ini</span>
 					{/if}
 				{/if}
 			</div>
@@ -159,23 +157,17 @@
 		{#if vb.kind === 'rynthv'}
 			<section class="rynthv-section">
 				<div class="sec-head">
-					<h3>Language</h3>
+					<h3>语言</h3>
 				</div>
-				<select
-					class="select"
-					value={rParams.language}
-					onchange={setLang}
-					aria-label="Voice language"
-				>
-					<option value="mandarin">Mandarin (普通话)</option>
-					<option value="japanese">Japanese (日本語)</option>
-					<option value="english">English</option>
-					<option value="cantonese">Cantonese (粤语)</option>
-					<option value="spanish">Spanish</option>
+				<select class="select" value={rParams.language} onchange={setLang} aria-label="歌唱语言">
+					<option value="mandarin">普通话 (Mandarin)</option>
+					<option value="japanese">日语 (Japanese)</option>
+					<option value="english">英语 (English)</option>
+					<option value="cantonese">粤语 (Cantonese)</option>
+					<option value="spanish">西班牙语 (Spanish)</option>
 				</select>
 				<p class="hint">
-					Type Hanzi/Pinyin/Hiragana directly, or prefix with <code>/</code> for explicit phones
-					(e.g. <code>/n i</code>).
+					直接输入汉字/拼音/假名，或以 <code>/</code> 开头手动指定音素（如 <code>/n i</code>）。
 				</p>
 			</section>
 
@@ -183,7 +175,7 @@
 				{#if rRuntime.availableVocalModes.length}
 					<section class="rynthv-section">
 						<div class="sec-head">
-							<h3>Vocal Modes</h3>
+							<h3>唱法 (Vocal Modes)</h3>
 						</div>
 						{#each rRuntime.availableVocalModes as mode (mode)}
 							<label class="param">
@@ -204,12 +196,12 @@
 
 				<section class="rynthv-section">
 					<div class="sec-head">
-						<h3>Voice Parameters</h3>
-						<button class="reset-btn" onclick={() => rynthvState.resetParameters()}>Reset</button>
+						<h3>歌声参数</h3>
+						<button class="reset-btn" onclick={() => rynthvState.resetParameters()}>重置</button>
 					</div>
 
 					<label class="param">
-						<span>Loudness</span>
+						<span>响度 (Loudness)</span>
 						<span class="val">{rParams.loudness.toFixed(1)} dB</span>
 						<input
 							type="range"
@@ -222,7 +214,7 @@
 					</label>
 
 					<label class="param">
-						<span>Tension</span>
+						<span>张力 (Tension)</span>
 						<span class="val">{rParams.tension.toFixed(2)}</span>
 						<input
 							type="range"
@@ -235,7 +227,7 @@
 					</label>
 
 					<label class="param">
-						<span>Breathiness</span>
+						<span>气声 (Breathiness)</span>
 						<span class="val">{rParams.breathiness.toFixed(2)}</span>
 						<input
 							type="range"
@@ -248,7 +240,7 @@
 					</label>
 
 					<label class="param">
-						<span>Gender</span>
+						<span>性别 (Gender)</span>
 						<span class="val">{rParams.gender.toFixed(2)}</span>
 						<input
 							type="range"
@@ -261,8 +253,8 @@
 					</label>
 
 					<label class="param">
-						<span>Tone Shift</span>
-						<span class="val">{Math.round(rParams.tone_shift)} ct</span>
+						<span>音色偏移 (Tone Shift)</span>
+						<span class="val">{Math.round(rParams.tone_shift)} 音分</span>
 						<input
 							type="range"
 							min="-400"
@@ -274,7 +266,7 @@
 					</label>
 
 					<label class="param">
-						<span>Consonant Strength</span>
+						<span>辅音力度</span>
 						<span class="val">{rParams.consonant_strength.toFixed(2)}</span>
 						<input
 							type="range"
@@ -287,7 +279,7 @@
 					</label>
 
 					<label class="param">
-						<span>Consonant Duration</span>
+						<span>辅音时长</span>
 						<span class="val">{rParams.consonant_duration.toFixed(2)}</span>
 						<input
 							type="range"
@@ -302,11 +294,11 @@
 
 				<section class="rynthv-section">
 					<div class="sec-head">
-						<h3>Unison</h3>
+						<h3>齐唱 (Unison)</h3>
 					</div>
 
 					<label class="param">
-						<span>Voices</span>
+						<span>成员数量</span>
 						<span class="val">{rParams.unison_count}</span>
 						<input
 							type="range"
@@ -319,7 +311,7 @@
 					</label>
 
 					<label class="param">
-						<span>Spacing</span>
+						<span>间距</span>
 						<span class="val">{rParams.unison_spacing.toFixed(2)}</span>
 						<input
 							type="range"
@@ -334,7 +326,7 @@
 			{/if}
 		{:else}
 			<section>
-				<h3>Sample analysis</h3>
+				<h3>采样分析</h3>
 				<div
 					class="meter"
 					role="progressbar"
@@ -345,31 +337,21 @@
 					<div class="fill" style:width="{percent}%"></div>
 				</div>
 				<div class="meter-text">
-					<span>{stats.ready} / {stats.total} analyzed</span>
-					{#if stats.fromCache}<span class="muted">· {stats.fromCache} from cache</span>{/if}
-					{#if stats.failed}<span class="warn">· {stats.failed} failed</span>{/if}
+					<span>已分析 {stats.ready} / {stats.total}</span>
+					{#if stats.fromCache}<span class="muted">· 缓存命中 {stats.fromCache}</span>{/if}
+					{#if stats.failed}<span class="warn">· 失败 {stats.failed}</span>{/if}
 				</div>
-				<p class="hint">
-					Samples are analyzed on demand when you press Play, and cached in your browser for next
-					time.
-				</p>
+				<p class="hint">采样会在播放时按需分析，并缓存到浏览器本地以便下次秒开。</p>
 				{#if voicebank.warmingUp}
-					<button class="btn" onclick={() => voicebank.stopAnalysis()}
-						>Pause background analysis</button
-					>
+					<button class="btn" onclick={() => voicebank.stopAnalysis()}>暂停后台分析</button>
 				{:else if stats.ready < stats.total}
-					<button class="btn" onclick={() => voicebank.analyzeAll()}>Analyze everything now</button>
+					<button class="btn" onclick={() => voicebank.analyzeAll()}>立即分析全部采样</button>
 				{/if}
 			</section>
 
 			<section>
-				<h3>Aliases</h3>
-				<input
-					type="text"
-					placeholder="Search aliases…"
-					bind:value={query}
-					aria-label="Search aliases"
-				/>
+				<h3>别名列表</h3>
+				<input type="text" placeholder="搜索别名…" bind:value={query} aria-label="搜索别名" />
 				<div class="chips">
 					{#each found as alias (alias)}
 						<button class="chip" onclick={() => useAlias(alias)} ondblclick={edit.appendNote}
@@ -379,34 +361,31 @@
 				</div>
 				<p class="hint">
 					{project.selection.size
-						? 'Click an alias to apply it to the selected notes.'
-						: 'Click an alias to use it for new notes.'}
+						? '点击别名将其应用到当前选中的音符。'
+						: '点击别名设为新建音符的默认歌词。'}
 				</p>
 			</section>
 		{/if}
 	{:else if !voicebank.loading}
 		<div class="empty">
 			<Icon name="mic" size={30} />
-			<p>No voicebank loaded</p>
+			<p>尚未加载声库</p>
 			<span class="hint"
-				>Supports Synthesizer V (SV1 AI, SV2 AI/AI2, R1/R2 STD, SV Flat) via RynthV WASM and UTAU
-				(.zip / folder).</span
+				>支持 Synthesizer V（SV1 AI / SV2 AI / R1·R2 STD / SV Flat）及 UTAU 声库（.zip / 文件夹）。</span
 			>
 		</div>
 	{/if}
 
 	<details class="shared-box">
-		<summary>SV Flat Models & Dictionaries</summary>
+		<summary>SV Flat 共享模型与发音字典</summary>
 		<div class="shared-body">
-			<p class="hint">
-				For SV Flat voicebanks, mount the shared Flat models folder first before opening the voice.
-			</p>
+			<p class="hint">加载 SV Flat 声库前，请先挂载 Flat 共享模型文件夹。</p>
 			<div class="shared-actions">
 				<button class="btn" disabled={mountingShared} onclick={() => flatModelsInput?.click()}>
-					Flat Models{rRuntime.flatModelFiles ? ` (${rRuntime.flatModelFiles})` : ''}
+					Flat 模型{rRuntime.flatModelFiles ? ` (${rRuntime.flatModelFiles})` : ''}
 				</button>
 				<button class="btn" disabled={mountingShared} onclick={() => dictsInput?.click()}>
-					Dictionaries{rRuntime.dictionaryFiles ? ` (${rRuntime.dictionaryFiles})` : ''}
+					发音字典{rRuntime.dictionaryFiles ? ` (${rRuntime.dictionaryFiles})` : ''}
 				</button>
 			</div>
 		</div>

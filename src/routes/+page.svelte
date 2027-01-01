@@ -46,7 +46,7 @@
 			});
 		}
 		if (!new URLSearchParams(location.search).has('fresh') && project.restoreAutosave())
-			ui.toast('Restored your last session.');
+			ui.toast('已恢复上次会话。');
 	});
 
 	// Push engine-related settings to the running engine.
@@ -191,7 +191,7 @@
 		const entry = item.webkitGetAsEntry();
 		const dropped = e.dataTransfer?.files[0];
 		const name = (dropped?.name ?? entry?.name ?? '').toLowerCase();
-		if (/\.(ust|ustx|vsqx|mid|midi|json|webtau)$/.test(name) && dropped)
+		if (/\.(ust|ustx|vsqx|svp|mid|midi|json|webtau)$/.test(name) && dropped)
 			void file.openDropped(dropped);
 		else if (entry) void voicebank.load(entry);
 	}
@@ -215,11 +215,7 @@
 	<div class="body">
 		{#if !ui.compact}
 			{#if ui.leftOpen}
-				<aside
-					class="side card left"
-					style:width="{settings.data.leftWidth}px"
-					aria-label="Voicebank"
-				>
+				<aside class="side card left" style:width="{settings.data.leftWidth}px" aria-label="声库">
 					<VoicebankPanel />
 				</aside>
 			{/if}
@@ -239,11 +235,7 @@
 		{#if !ui.compact}
 			<Splitter side="right" />
 			{#if ui.rightOpen}
-				<aside
-					class="side card right"
-					style:width="{settings.data.rightWidth}px"
-					aria-label="Properties"
-				>
+				<aside class="side card right" style:width="{settings.data.rightWidth}px" aria-label="属性">
 					<Inspector />
 				</aside>
 			{/if}
@@ -253,9 +245,9 @@
 	<StatusBar />
 
 	{#if ui.compact && ui.panel === 'voicebank'}
-		<Sheet title="Voicebank" onclose={() => (ui.panel = null)}><VoicebankPanel /></Sheet>
+		<Sheet title="声库" onclose={() => (ui.panel = null)}><VoicebankPanel /></Sheet>
 	{:else if ui.compact && ui.panel === 'inspector'}
-		<Sheet title="Properties" onclose={() => (ui.panel = null)}><Inspector /></Sheet>
+		<Sheet title="属性" onclose={() => (ui.panel = null)}><Inspector /></Sheet>
 	{/if}
 
 	<Dialogs />
@@ -264,7 +256,10 @@
 
 	{#if dragging}
 		<div class="drop" aria-hidden="true">
-			<div>Drop a voicebank (.zip / folder), a .ust, .ustx, .mid or project file</div>
+			<div>
+				拖入声库（.svpk / .nofs / .dnni / .zip / 文件夹）或工程文件（.svp / .ust / .ustx / .vsqx /
+				.mid）
+			</div>
 		</div>
 	{/if}
 </div>

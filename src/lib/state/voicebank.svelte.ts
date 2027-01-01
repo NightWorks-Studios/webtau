@@ -41,10 +41,10 @@ class VoicebankState {
 				? await loadFromFileList(source, status)
 				: await loadFromEntry(source, status);
 
-			status(vb.kind === 'rynthv' ? 'Loading RynthV neural engine…' : 'Parsing voicebank…');
+			status(vb.kind === 'rynthv' ? '正在加载 RynthV 神经网络引擎…' : '正在解析声库…');
 			if (this.current?.image) URL.revokeObjectURL(this.current.image);
 			const usable = renderers.all().filter((r) => r.supports(vb));
-			if (!usable.length) throw new Error('No renderer can use this kind of voicebank.');
+			if (!usable.length) throw new Error('没有支持该类型声库的合成引擎。');
 			for (const renderer of usable) await renderer.load(vb);
 
 			// Automatically switch tracks whose current renderer cannot sing this voicebank.
@@ -64,11 +64,11 @@ class VoicebankState {
 			if (vb.kind === 'rynthv') {
 				const family = vb.rynthv?.voiceFamily ?? 'Neural';
 				const lang = vb.rynthv?.defaultLanguage ?? 'mandarin';
-				ui.toast(`RynthV voicebank “${vb.name}” loaded (${family} · ${lang})`, 'success');
+				ui.toast(`已加载 RynthV 声库“${vb.name}”（${family} · ${lang}）`, 'success');
 			} else {
 				ui.toast(
-					`Voicebank “${vb.name}” loaded: ${vb.aliases.length} aliases` +
-						(vb.generatedOto ? ' (oto.ini generated)' : ''),
+					`已加载声库“${vb.name}”：共 ${vb.aliases.length} 条音素别名` +
+						(vb.generatedOto ? '（已自动生成 oto.ini）' : ''),
 					'success'
 				);
 			}
@@ -78,11 +78,11 @@ class VoicebankState {
 				this.warmingUp = true;
 				(await getEngine()).warmUp(() => {
 					this.warmingUp = false;
-					ui.setStatus(`All samples of “${vb.name}” are analyzed.`);
+					ui.setStatus(`声库“${vb.name}”的全部采样已分析完成。`);
 				});
 			}
 		} catch (error) {
-			ui.error(error instanceof Error ? error.message : 'Failed to load the voicebank.');
+			ui.error(error instanceof Error ? error.message : '加载声库失败。');
 		} finally {
 			this.loading = false;
 		}

@@ -33,38 +33,38 @@
 <header class="topbar card">
 	<div class="left">
 		{#if ui.compact}
-			<button class="icon-btn" aria-label="Menu" onclick={(e) => dropdown(e, mainMenu)}>
+			<button class="icon-btn" aria-label="菜单" onclick={(e) => dropdown(e, mainMenu)}>
 				<Icon name="menu" />
 			</button>
 		{:else}
-			<button class="brand" onclick={() => ui.openDialog('about')} aria-label="About WebTAU">
+			<button class="brand" onclick={() => ui.openDialog('about')} aria-label="关于 WebTAU">
 				<img src={asset('favicon.png')} alt="" width="26" height="26" />
 				<span>WebTAU</span>
 			</button>
-			<button class="btn ghost" onclick={(e) => dropdown(e, fileMenu)}>File</button>
-			<button class="btn ghost" onclick={(e) => dropdown(e, editMenu)}>Edit</button>
+			<button class="btn ghost" onclick={(e) => dropdown(e, fileMenu)}>文件</button>
+			<button class="btn ghost" onclick={(e) => dropdown(e, editMenu)}>编辑</button>
 		{/if}
 	</div>
 
-	<div class="transport" role="group" aria-label="Transport">
+	<div class="transport" role="group" aria-label="走带控制">
 		{#if !ui.compact}
 			<button
 				class="icon-btn"
-				title="Back to start (Home)"
-				aria-label="Back to start"
+				title="回到开头 (Home)"
+				aria-label="回到开头"
 				onclick={() => playback.stop()}
 			>
 				<Icon name="rewind" />
 			</button>
 		{:else if playback.playing || playback.positionMs > 0}
-			<button class="icon-btn" title="Stop" aria-label="Stop" onclick={() => playback.stop()}>
+			<button class="icon-btn" title="停止" aria-label="停止" onclick={() => playback.stop()}>
 				<Icon name="stop" size={18} />
 			</button>
 		{/if}
 		<button
 			class="icon-btn accent play"
-			title={playback.playing ? 'Pause (Space)' : 'Play (Space)'}
-			aria-label={playback.playing ? 'Pause' : 'Play'}
+			title={playback.playing ? '暂停 (Space)' : '播放 (Space)'}
+			aria-label={playback.playing ? '暂停' : '播放'}
 			onclick={() => playback.toggle()}
 		>
 			{#if playback.buffering}
@@ -73,7 +73,7 @@
 				<Icon name={playback.playing ? 'pause' : 'play'} />
 			{/if}
 		</button>
-		<div class="clock" title="Playhead">
+		<div class="clock" title="播放指针">
 			<span class="time">{time}</span>
 			{#if !ui.compact}<span class="pos">{position}</span>{/if}
 		</div>
@@ -89,7 +89,7 @@
 			<button
 				class="btn tempo"
 				onclick={() => ui.openDialog('tempo', { tick: 0 })}
-				title="Tempo & time signature"
+				title="曲速与拍号"
 			>
 				♩ {bpm}
 				<span class="sig"
@@ -99,8 +99,8 @@
 		{/if}
 		<button
 			class="icon-btn"
-			title="Undo (Ctrl+Z)"
-			aria-label="Undo"
+			title="撤销 (Ctrl+Z)"
+			aria-label="撤销"
 			disabled={!project.canUndo}
 			onclick={edit.undo}
 		>
@@ -108,8 +108,8 @@
 		</button>
 		<button
 			class="icon-btn"
-			title="Redo (Ctrl+Shift+Z)"
-			aria-label="Redo"
+			title="重做 (Ctrl+Shift+Z)"
+			aria-label="重做"
 			disabled={!project.canRedo}
 			onclick={edit.redo}
 		>
@@ -119,8 +119,8 @@
 			<button
 				class="icon-btn"
 				class:active={ui.leftOpen}
-				title="Voicebank panel"
-				aria-label="Toggle voicebank panel"
+				title="声库面板"
+				aria-label="切换声库面板"
 				onclick={() => (ui.leftOpen = !ui.leftOpen)}
 			>
 				<Icon name="mic" />
@@ -128,16 +128,16 @@
 			<button
 				class="icon-btn"
 				class:active={ui.rightOpen}
-				title="Note properties"
-				aria-label="Toggle properties panel"
+				title="音符属性"
+				aria-label="切换属性面板"
 				onclick={() => (ui.rightOpen = !ui.rightOpen)}
 			>
 				<Icon name="sliders" />
 			</button>
 			<button
 				class="icon-btn"
-				title="Settings"
-				aria-label="Settings"
+				title="设置"
+				aria-label="设置"
 				onclick={() => ui.openDialog('settings')}
 			>
 				<Icon name="settings" />
@@ -146,7 +146,7 @@
 			<button
 				class="btn tempo compact-tempo"
 				onclick={() => ui.openDialog('tempo', { tick: 0 })}
-				aria-label="Tempo"
+				aria-label="曲速"
 			>
 				♩{bpm}
 			</button>

@@ -42,9 +42,9 @@
 	const pitchOffset = $derived(flags === undefined ? undefined : getFlag(flags, 't'));
 
 	const FLAG_SLIDERS = [
-		{ flag: 'g', label: 'Gender (g): − deeper, + brighter', min: -100, max: 100, step: 1 },
-		{ flag: 'A', label: 'Amplitude follows pitch (A)', min: -100, max: 100, step: 1 },
-		{ flag: 'fe', label: 'Vocal fry length at the end (fe, ms)', min: 0, max: 800, step: 10 }
+		{ flag: 'g', label: '性别 (g)：− 低沉，+ 明亮', min: -100, max: 100, step: 1 },
+		{ flag: 'A', label: '音量随音高变化 (A)', min: -100, max: 100, step: 1 },
+		{ flag: 'fe', label: '尾音气泡音时长 (fe, ms)', min: 0, max: 800, step: 10 }
 	];
 
 	const vib = $derived(sel.length && sel.every((n) => n.vibrato) ? sel[0].vibrato : null);
@@ -52,12 +52,12 @@
 
 	const measureTicks = $derived(project.ticksPerMeasure());
 	const startLabel = $derived.by(() => {
-		if (tick === undefined) return 'mixed';
+		if (tick === undefined) return '混合';
 		const bar = Math.floor(tick / measureTicks) + 1;
 		const beatTicks = measureTicks / project.timeSignature.numerator;
 		const beat = Math.floor((tick % measureTicks) / beatTicks) + 1;
 		const rest = Math.round(tick % beatTicks);
-		return `bar ${bar} · beat ${beat}${rest ? ` + ${rest}` : ''}`;
+		return `第 ${bar} 小节 · 第 ${beat} 拍${rest ? ` + ${rest}` : ''}`;
 	});
 
 	const durationMs = $derived.by(() => {
@@ -96,9 +96,9 @@
 
 <div class="inspector">
 	{#if count === 0}
-		<h2>Project</h2>
+		<h2>工程</h2>
 		<div class="field">
-			<label for="proj-name">Name</label>
+			<label for="proj-name">名称</label>
 			<input
 				id="proj-name"
 				type="text"
@@ -107,9 +107,9 @@
 			/>
 		</div>
 		<div class="field">
-			<span class="label">Tempo</span>
+			<span class="label">曲速</span>
 			<Stepper
-				label="Tempo"
+				label="曲速"
 				value={project.primaryTempo}
 				min={20}
 				max={400}
@@ -118,17 +118,17 @@
 				onchange={(v) => project.setTempo(v, 0)}
 			/>
 			{#if project.tempos.length > 1}
-				<span class="hint">{project.tempos.length - 1} more tempo change(s) on the ruler.</span>
+				<span class="hint">时间标尺上还有 {project.tempos.length - 1} 处变速。</span>
 			{/if}
 		</div>
-		<h3>Tracks</h3>
+		<h3>音轨</h3>
 		<div class="tracks">
 			{#each project.tracks as t (t.id)}
 				<div class="track" class:active={t.id === project.activeTrack}>
 					<button
 						class="swatch"
-						title="Make this track active"
-						aria-label="Make {t.name} the active track"
+						title="设为当前音轨"
+						aria-label="将 {t.name} 设为当前音轨"
 						onclick={() => (project.activeTrack = t.id)}
 					>
 						<span class="dot" style:background={t.color}></span>
@@ -136,7 +136,7 @@
 					<input
 						type="text"
 						value={t.name}
-						aria-label="Track name"
+						aria-label="音轨名称"
 						onchange={(e) =>
 							e.currentTarget.value.trim() &&
 							project.updateTrack(t.id, { name: e.currentTarget.value.trim() })}
@@ -144,26 +144,26 @@
 					<button
 						class="icon-btn small"
 						class:active={t.mute}
-						title="Mute"
-						aria-label="Mute {t.name}"
+						title="静音"
+						aria-label="静音 {t.name}"
 						aria-pressed={t.mute}
 						onclick={() => project.updateTrack(t.id, { mute: !t.mute })}>M</button
 					>
 					<button
 						class="icon-btn small"
 						class:active={t.solo}
-						title="Solo"
-						aria-label="Solo {t.name}"
+						title="独奏"
+						aria-label="独奏 {t.name}"
 						aria-pressed={t.solo}
 						onclick={() => project.updateTrack(t.id, { solo: !t.solo })}>S</button
 					>
 					<button
 						class="icon-btn small"
-						title="Delete track"
-						aria-label="Delete {t.name}"
+						title="删除音轨"
+						aria-label="删除 {t.name}"
 						disabled={project.tracks.length < 2}
 						onclick={() =>
-							confirm(`Delete “${t.name}” and its notes?`) && project.removeTrack(t.id)}
+							confirm(`确定删除音轨“${t.name}”及其所有音符吗？`) && project.removeTrack(t.id)}
 					>
 						<Icon name="trash" size={15} />
 					</button>
@@ -173,37 +173,36 @@
 						min="0"
 						max="150"
 						value={t.volume}
-						aria-label="{t.name} volume"
+						aria-label="{t.name} 音量"
 						oninput={(e) =>
 							project.updateTrack(t.id, { volume: Number(e.currentTarget.value) }, `vol-${t.id}`)}
 					/>
 				</div>
 			{/each}
 			<button class="btn" onclick={() => project.addTrack()}
-				><Icon name="plus" size={16} /> Add track</button
+				><Icon name="plus" size={16} /> 添加音轨</button
 			>
 		</div>
 		<div class="field">
-			<span class="label">Summary</span>
+			<span class="label">概览</span>
 			<span class="hint">
-				{project.notes.length} notes · {fmtTime(totalMs)} · {project.timeSignature
+				{project.notes.length} 个音符 · {fmtTime(totalMs)} · {project.timeSignature
 					.numerator}/{project.timeSignature.denominator}
 			</span>
 			{#if project.voicebankName}
 				<span class="hint"
-					>Voicebank: {voicebank.current?.name ?? `${project.voicebankName} (not loaded)`}</span
+					>声库：{voicebank.current?.name ?? `${project.voicebankName}（未加载）`}</span
 				>
 			{/if}
 		</div>
 		<p class="hint">
-			Select a note to edit its lyric, length, expression and pitch. Drag with the pencil tool to
-			draw notes; use two fingers to scroll and zoom on touch screens.
+			选中音符以编辑歌词、时值、表现力与音高。使用画笔工具拖动绘制音符；触屏设备上可双指滚动与缩放。
 		</p>
 	{:else}
-		<h2>{count === 1 ? 'Note' : `${count} notes`}</h2>
+		<h2>{count === 1 ? '音符' : `${count} 个音符`}</h2>
 
 		<div class="field">
-			<label for="lyric">Lyric</label>
+			<label for="lyric">歌词</label>
 			<input
 				id="lyric"
 				type="text"
@@ -211,7 +210,7 @@
 				autocomplete="off"
 				autocapitalize="off"
 				value={lyric ?? ''}
-				placeholder={lyric === undefined ? 'mixed' : ''}
+				placeholder={lyric === undefined ? '混合' : ''}
 				oninput={(e) => (lyricQuery = e.currentTarget.value)}
 				onchange={(e) =>
 					e.currentTarget.value.trim() && apply({ lyric: e.currentTarget.value.trim() })}
@@ -224,33 +223,33 @@
 			{#if lyricStatus}
 				{#if lyricStatus.status === 'missing'}
 					<span class="warn"
-						>Not found in the voicebank.
+						>当前声库中未找到该歌词。
 						{#if lyricStatus.suggestions.length}
-							Try
+							试试
 							<button
 								class="link"
 								onclick={() => apply({ lyric: lyricStatus.suggestions[0].alias })}
 								>{lyricStatus.suggestions[0].alias}</button
 							>
-							or
+							或
 						{/if}
-						<button class="link" onclick={() => ui.openDialog('lyric-doctor')}>fix all…</button>
+						<button class="link" onclick={() => ui.openDialog('lyric-doctor')}>批量修复…</button>
 					</span>
 				{:else if lyricStatus.status === 'mapped'}
-					<span class="hint">Sung as “{lyricStatus.alias}”.</span>
+					<span class="hint">实际演唱为“{lyricStatus.alias}”。</span>
 				{/if}
 			{/if}
 		</div>
 
 		{#if project.tracks.length > 1}
 			<div class="field">
-				<label for="note-track">Track</label>
+				<label for="note-track">所属音轨</label>
 				<select
 					id="note-track"
 					value={common('track') ?? ''}
 					onchange={(e) => project.moveSelectionToTrack(e.currentTarget.value)}
 				>
-					{#if common('track') === undefined}<option value="" disabled>mixed</option>{/if}
+					{#if common('track') === undefined}<option value="" disabled>混合</option>{/if}
 					{#each project.tracks as t (t.id)}
 						<option value={t.id}>{t.name}</option>
 					{/each}
@@ -260,9 +259,9 @@
 
 		<div class="grid2">
 			<div class="field">
-				<span class="label">Pitch {midi !== undefined ? `· ${noteName(midi)}` : ''}</span>
+				<span class="label">音高 {midi !== undefined ? `· ${noteName(midi)}` : ''}</span>
 				<Stepper
-					label="Pitch"
+					label="音高"
 					value={midi}
 					mixed={midi === undefined}
 					min={12}
@@ -271,9 +270,9 @@
 				/>
 			</div>
 			<div class="field">
-				<span class="label">Length {durationMs !== undefined ? `· ${durationMs} ms` : ''}</span>
+				<span class="label">时值 {durationMs !== undefined ? `· ${durationMs} ms` : ''}</span>
 				<Stepper
-					label="Length"
+					label="时值"
 					value={length}
 					mixed={length === undefined}
 					min={15}
@@ -285,9 +284,9 @@
 		</div>
 
 		<div class="field">
-			<span class="label">Start · {startLabel}</span>
+			<span class="label">起始位置 · {startLabel}</span>
 			<Stepper
-				label="Start"
+				label="起始位置"
 				value={tick}
 				mixed={tick === undefined}
 				min={0}
@@ -296,16 +295,14 @@
 				onchange={(v) => apply({ tick: Math.round(v) })}
 			/>
 			<span class="hint"
-				>{PPQ} ticks per quarter note. Last note ends at {sel.length
-					? Math.max(...sel.map(noteEnd))
-					: 0} t.</span
+				>每四分音符 {PPQ} ticks。最后一个音符结束于 {sel.length ? Math.max(...sel.map(noteEnd)) : 0} t。</span
 			>
 		</div>
 
-		<h3>Expression</h3>
-		{#each [{ key: 'velocity', label: 'Velocity (consonant speed)', value: velocity }, { key: 'volume', label: 'Volume', value: volume }, { key: 'modulation', label: 'Modulation', value: modulation }] as p (p.key)}
+		<h3>表现力</h3>
+		{#each [{ key: 'velocity', label: '辅音速度 (Velocity)', value: velocity }, { key: 'volume', label: '音量 (Volume)', value: volume }, { key: 'modulation', label: '调制 (Modulation)', value: modulation }] as p (p.key)}
 			<div class="field">
-				<span class="label">{p.label} · {p.value ?? 'mixed'}</span>
+				<span class="label">{p.label} · {p.value ?? '混合'}</span>
 				<input
 					type="range"
 					min="0"
@@ -318,34 +315,34 @@
 			</div>
 		{/each}
 
-		<h3>Voice flags</h3>
+		<h3>UTAU 参数标记</h3>
 		<div class="field">
-			<span class="label">Breathiness (B) · {breath ?? 'default'}</span>
+			<span class="label">气声 (B) · {breath ?? '默认'}</span>
 			<input
 				type="range"
 				min="0"
 				max="100"
 				value={breath ?? 50}
-				aria-label="Breathiness"
+				aria-label="气声"
 				oninput={(e) => patchFlag('B', Number(e.currentTarget.value))}
 			/>
 		</div>
 		<div class="field">
-			<span class="label">Pitch offset (t, cents) · {pitchOffset ?? 0}</span>
+			<span class="label">音高偏移 (t, 音分) · {pitchOffset ?? 0}</span>
 			<input
 				type="range"
 				min="-600"
 				max="600"
 				step="5"
 				value={pitchOffset ?? 0}
-				aria-label="Pitch offset"
+				aria-label="音高偏移"
 				oninput={(e) => patchFlag('t', Number(e.currentTarget.value) || undefined)}
 			/>
 		</div>
 		{#each FLAG_SLIDERS as f (f.flag)}
 			{@const value = flags === undefined ? undefined : getFlag(flags, f.flag)}
 			<div class="field">
-				<span class="label">{f.label} · {value ?? 'off'}</span>
+				<span class="label">{f.label} · {value ?? '关闭'}</span>
 				<input
 					type="range"
 					min={f.min}
@@ -358,30 +355,26 @@
 			</div>
 		{/each}
 		<div class="field">
-			<label for="flags">Raw flags</label>
+			<label for="flags">原始标记 (Flags)</label>
 			<input
 				id="flags"
 				type="text"
 				autocapitalize="off"
 				spellcheck="false"
 				value={flags ?? ''}
-				placeholder={flags === undefined ? 'mixed' : 'e.g. B30t50'}
+				placeholder={flags === undefined ? '混合' : '例如 B30t50'}
 				onchange={(e) => apply({ flags: e.currentTarget.value.trim() })}
 			/>
 		</div>
 
-		<h3>Pitch</h3>
+		<h3>音高</h3>
 		<div class="row wrap">
-			<button class="btn" onclick={() => pitch.portamento()}>Portamento</button>
-			<button class="btn" onclick={() => pitch.clear()}>Clear curve</button>
-			<button
-				class="btn"
-				onclick={() => ui.setStatus('Choose the Pitch tool to edit the curve')}
-				disabled
-			>
+			<button class="btn" onclick={() => pitch.portamento()}>自动滑音</button>
+			<button class="btn" onclick={() => pitch.clear()}>清除曲线</button>
+			<button class="btn" onclick={() => ui.setStatus('请选择音高工具以编辑曲线')} disabled>
 				{sel.some((n) => n.pitchPoints.length)
-					? `${sel.reduce((n, s) => n + s.pitchPoints.length, 0)} points`
-					: 'No curve'}
+					? `${sel.reduce((n, s) => n + s.pitchPoints.length, 0)} 个控制点`
+					: '无曲线'}
 			</button>
 		</div>
 		<label class="check">
@@ -390,10 +383,10 @@
 				checked={anyVib}
 				onchange={(e) => pitch.vibrato(e.currentTarget.checked)}
 			/>
-			Vibrato
+			颤音
 		</label>
 		{#if vib}
-			{#each [{ k: 'length', label: 'Length', min: 0, max: 100, unit: '%' }, { k: 'period', label: 'Period', min: 60, max: 500, unit: 'ms' }, { k: 'depth', label: 'Depth', min: 0, max: 200, unit: 'c' }, { k: 'fadeIn', label: 'Fade in', min: 0, max: 100, unit: '%' }, { k: 'fadeOut', label: 'Fade out', min: 0, max: 100, unit: '%' }, { k: 'phase', label: 'Phase', min: 0, max: 100, unit: '%' }] as v (v.k)}
+			{#each [{ k: 'length', label: '长度', min: 0, max: 100, unit: '%' }, { k: 'period', label: '周期', min: 60, max: 500, unit: 'ms' }, { k: 'depth', label: '深度', min: 0, max: 200, unit: 'c' }, { k: 'fadeIn', label: '淡入', min: 0, max: 100, unit: '%' }, { k: 'fadeOut', label: '淡出', min: 0, max: 100, unit: '%' }, { k: 'phase', label: '相位', min: 0, max: 100, unit: '%' }] as v (v.k)}
 				<div class="field">
 					<span class="label">{v.label} · {vib[v.k as keyof typeof vib]}{v.unit}</span>
 					<input

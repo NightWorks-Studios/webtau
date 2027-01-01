@@ -24,19 +24,18 @@
 			project.edit((notes) =>
 				notes.map((n) => (changes.has(n.id) ? { ...n, lyric: changes.get(n.id)! } : n))
 			);
-		ui.toast(`${changes.size} note(s) updated.`, 'success');
+		ui.toast(`已更新 ${changes.size} 个音符。`, 'success');
 		choice = {};
 		if (!lyrics.groups.length) ui.closeDialog();
 	}
 </script>
 
-<Dialog title="Fix lyrics" onclose={ui.closeDialog} width={560}>
+<Dialog title="歌词修复" onclose={ui.closeDialog} width={560}>
 	{#if !rows.length}
-		<p class="hint">Every lyric matches the loaded voicebank.</p>
+		<p class="hint">所有歌词均已匹配当前声库。</p>
 	{:else}
 		<p class="hint">
-			{rows.length} lyric(s) on {noteCount} note(s) are not in the voicebank. The closest alias is filled
-			in: change it, or clear the field to keep the lyric.
+			有 {rows.length} 种歌词（共 {noteCount} 个音符）未在当前声库中找到。已自动填入最接近的别名：可直接修改，或清空输入框以保留原歌词。
 		</p>
 		<div class="rows" role="list">
 			{#each rows as r (r.lyric)}
@@ -48,9 +47,9 @@
 						list="fix-{r.lyric}"
 						autocomplete="off"
 						autocapitalize="off"
-						aria-label="Replacement for {r.lyric}"
+						aria-label="替换 {r.lyric}"
 						value={r.value}
-						placeholder="keep"
+						placeholder="保持原样"
 						oninput={(e) => (choice[r.lyric] = e.currentTarget.value)}
 					/>
 					<datalist id="fix-{r.lyric}">
@@ -63,10 +62,10 @@
 		</div>
 	{/if}
 	{#snippet footer()}
-		<button class="btn" onclick={ui.closeDialog}>{rows.length ? 'Skip' : 'Close'}</button>
+		<button class="btn" onclick={ui.closeDialog}>{rows.length ? '跳过' : '关闭'}</button>
 		{#if rows.length}
 			<button class="btn primary" disabled={!pending.length} onclick={apply}
-				>Replace {pending.length} lyric(s)</button
+				>替换 {pending.length} 处歌词</button
 			>
 		{/if}
 	{/snippet}

@@ -9,10 +9,10 @@
 	import { voicebank } from '#lib/state/voicebank.svelte';
 
 	const TOOLS: { id: Tool; icon: IconName; label: string; key: string }[] = [
-		{ id: 'select', icon: 'cursor', label: 'Select / move', key: 'V' },
-		{ id: 'draw', icon: 'pencil', label: 'Draw notes', key: 'B' },
-		{ id: 'pitch', icon: 'curve', label: 'Pitch curve', key: 'P' },
-		{ id: 'erase', icon: 'eraser', label: 'Eraser', key: 'E' }
+		{ id: 'select', icon: 'cursor', label: '选择 / 移动', key: 'V' },
+		{ id: 'draw', icon: 'pencil', label: '绘制音符', key: 'B' },
+		{ id: 'pitch', icon: 'curve', label: '音高曲线', key: 'P' },
+		{ id: 'erase', icon: 'eraser', label: '橡皮擦', key: 'E' }
 	];
 
 	const GRIDS = [1, 2, 4, 8, 12, 16, 24, 32, 48, 64];
@@ -46,10 +46,10 @@
 			}
 		});
 		return [
-			entry('Freehand · whole track', 'drag to draw', 'curve', 'track', 'freehand'),
-			entry('Points · whole track', 'click to place', 'dots', 'track', 'points'),
-			entry('Freehand · single notes', 'stored on notes', 'pencil', 'note', 'freehand'),
-			entry('Points · single notes', 'stored on notes', 'music', 'note', 'points')
+			entry('自由绘制 · 整轨', '拖动绘制', 'curve', 'track', 'freehand'),
+			entry('控制点 · 整轨', '点击添加', 'dots', 'track', 'points'),
+			entry('自由绘制 · 单音符', '保存于音符', 'pencil', 'note', 'freehand'),
+			entry('控制点 · 单音符', '保存于音符', 'music', 'note', 'points')
 		];
 	}
 
@@ -68,9 +68,9 @@
 			}
 		});
 		return [
-			entry('Erase notes and pitch', 'eraser', 'all'),
-			entry('Erase notes only', 'music', 'notes'),
-			entry('Erase pitch only', 'curve', 'pitch')
+			entry('擦除音符和音高', 'eraser', 'all'),
+			entry('仅擦除音符', 'music', 'notes'),
+			entry('仅擦除音高', 'curve', 'pitch')
 		];
 	}
 
@@ -129,14 +129,14 @@
 	}
 </script>
 
-<div class="toolbar" class:compact={ui.compact} role="toolbar" aria-label="Tools">
+<div class="toolbar" class:compact={ui.compact} role="toolbar" aria-label="工具栏">
 	<div class="group">
 		{#each TOOLS as t (t.id)}
 			<button
 				class="icon-btn"
 				class:active={view.tool === t.id}
 				title={hasFlyout(t.id)
-					? `${t.label} (${t.key}) — hold or right-click for more`
+					? `${t.label} (${t.key}) — 长按或右键切换模式`
 					: `${t.label} (${t.key})`}
 				aria-label={t.label}
 				aria-pressed={view.tool === t.id}
@@ -153,10 +153,10 @@
 	</div>
 
 	<div class="group">
-		<label class="grid" title="Grid resolution">
+		<label class="grid" title="网格精度">
 			{#if !ui.compact}<Icon name="grid" size={16} />{/if}
 			<select
-				aria-label="Grid"
+				aria-label="网格"
 				value={settings.data.gridDivision}
 				onchange={(e) => (settings.data.gridDivision = Number(e.currentTarget.value))}
 			>
@@ -168,8 +168,8 @@
 		<button
 			class="icon-btn"
 			class:active={settings.data.snap}
-			title="Snap to grid"
-			aria-label="Snap to grid"
+			title="吸附网格"
+			aria-label="吸附网格"
 			aria-pressed={settings.data.snap}
 			onclick={() => (settings.data.snap = !settings.data.snap)}
 		>
@@ -178,7 +178,7 @@
 	</div>
 
 	{#if !ui.compact}
-		<button class="btn track-chip" title="Tracks: switch, add, mute, solo" onclick={openTracks}>
+		<button class="btn track-chip" title="音轨：切换、添加、静音、独奏" onclick={openTracks}>
 			<span class="swatch" style:background={activeTrack?.color}></span>
 			{activeTrack?.name}
 			<Icon name="chevronDown" size={14} />
@@ -186,45 +186,40 @@
 		<div class="group">
 			<button
 				class="icon-btn"
-				title="Zoom out (−)"
-				aria-label="Zoom out horizontally"
+				title="横向缩小 (−)"
+				aria-label="横向缩小"
 				onclick={() => zoom(1 / 1.25, 1)}
 			>
 				<Icon name="zoomOut" />
 			</button>
 			<button
 				class="icon-btn"
-				title="Zoom in (+)"
-				aria-label="Zoom in horizontally"
+				title="横向放大 (+)"
+				aria-label="横向放大"
 				onclick={() => zoom(1.25, 1)}
 			>
 				<Icon name="zoomIn" />
 			</button>
-			<button
-				class="icon-btn"
-				title="Taller keys"
-				aria-label="Taller keys"
-				onclick={() => zoom(1, 1.2)}
-			>
+			<button class="icon-btn" title="纵向放大" aria-label="纵向放大" onclick={() => zoom(1, 1.2)}>
 				<Icon name="arrowUp" />
 			</button>
 			<button
 				class="icon-btn"
-				title="Shorter keys"
-				aria-label="Shorter keys"
+				title="纵向缩小"
+				aria-label="纵向缩小"
 				onclick={() => zoom(1, 1 / 1.2)}
 			>
 				<Icon name="arrowDown" />
 			</button>
 		</div>
 		<span class="spacer"></span>
-		<span class="info">{project.notes.length} notes</span>
+		<span class="info">{project.notes.length} 个音符</span>
 	{:else}
 		<span class="spacer"></span>
 		<button
 			class="icon-btn"
 			class:active={ui.panel === 'voicebank'}
-			aria-label="Voicebank"
+			aria-label="声库"
 			onclick={() => ui.togglePanel('voicebank')}
 		>
 			<Icon name="mic" />
@@ -233,7 +228,7 @@
 		<button
 			class="icon-btn"
 			class:active={ui.panel === 'inspector'}
-			aria-label="Note properties"
+			aria-label="音符属性"
 			onclick={() => ui.togglePanel('inspector')}
 		>
 			<Icon name="sliders" />

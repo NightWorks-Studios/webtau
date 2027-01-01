@@ -16,9 +16,9 @@ const sep: MenuItem = { separator: true };
 
 export function fileMenu(): MenuItem[] {
 	return [
-		{ label: 'New project', icon: 'file', action: file.new },
-		{ label: 'Open project…', icon: 'folder', hint: 'Ctrl+O', action: file.open },
-		{ label: 'Save project', icon: 'save', hint: 'Ctrl+S', action: file.save },
+		{ label: '新建工程', icon: 'file', action: file.new },
+		{ label: '打开工程…', icon: 'folder', hint: 'Ctrl+O', action: file.open },
+		{ label: '保存工程', icon: 'save', hint: 'Ctrl+S', action: file.save },
 		sep,
 		...formats.imports().map((f): MenuItem => ({
 			label: f.label,
@@ -39,33 +39,33 @@ export function fileMenu(): MenuItem[] {
 export function editMenu(): MenuItem[] {
 	const has = project.selection.size > 0;
 	return [
-		{ label: 'Undo', icon: 'undo', hint: 'Ctrl+Z', disabled: !project.canUndo, action: edit.undo },
+		{ label: '撤销', icon: 'undo', hint: 'Ctrl+Z', disabled: !project.canUndo, action: edit.undo },
 		{
-			label: 'Redo',
+			label: '重做',
 			icon: 'redo',
 			hint: 'Ctrl+Shift+Z',
 			disabled: !project.canRedo,
 			action: edit.redo
 		},
 		sep,
-		{ label: 'Cut', icon: 'scissors', hint: 'Ctrl+X', disabled: !has, action: edit.cut },
-		{ label: 'Copy', icon: 'copy', hint: 'Ctrl+C', disabled: !has, action: edit.copy },
+		{ label: '剪切', icon: 'scissors', hint: 'Ctrl+X', disabled: !has, action: edit.cut },
+		{ label: '复制', icon: 'copy', hint: 'Ctrl+C', disabled: !has, action: edit.copy },
 		{
-			label: 'Paste',
+			label: '粘贴',
 			icon: 'paste',
 			hint: 'Ctrl+V',
 			disabled: !project.clipboard.length,
 			action: edit.paste
 		},
 		{
-			label: 'Duplicate',
+			label: '复制一份',
 			icon: 'duplicate',
 			hint: 'Ctrl+D',
 			disabled: !has,
 			action: edit.duplicate
 		},
 		{
-			label: 'Delete',
+			label: '删除',
 			icon: 'trash',
 			hint: 'Del',
 			danger: true,
@@ -73,9 +73,9 @@ export function editMenu(): MenuItem[] {
 			action: edit.delete
 		},
 		sep,
-		{ label: 'Select all', hint: 'Ctrl+A', action: edit.selectAll },
-		{ label: 'Lyrics…', icon: 'text', hint: 'Ctrl+L', action: () => ui.openDialog('lyrics') },
-		{ label: 'Lyric tools', icon: 'wand', children: pluginMenuItems() },
+		{ label: '全选', hint: 'Ctrl+A', action: edit.selectAll },
+		{ label: '批量填词…', icon: 'text', hint: 'Ctrl+L', action: () => ui.openDialog('lyrics') },
+		{ label: '歌词工具', icon: 'wand', children: pluginMenuItems() },
 		toolsSubmenu()
 	];
 }
@@ -83,24 +83,24 @@ export function editMenu(): MenuItem[] {
 function toolsSubmenu(): MenuItem {
 	const grid = `1/${settings.data.gridDivision}`;
 	return {
-		label: 'Notes',
+		label: '音符处理',
 		icon: 'music',
 		children: [
-			{ label: `Quantize to ${grid}`, action: edit.quantize },
-			{ label: 'Legato (fill gaps)', action: edit.legato },
-			{ label: 'Remove overlaps', action: edit.trimOverlaps },
+			{ label: `量化到 ${grid}`, action: edit.quantize },
+			{ label: '连音（填补间隙）', action: edit.legato },
+			{ label: '消除重叠', action: edit.trimOverlaps },
 			sep,
-			{ label: 'Transpose +1', hint: '↑', action: () => edit.transpose(1) },
-			{ label: 'Transpose −1', hint: '↓', action: () => edit.transpose(-1) },
-			{ label: 'Transpose +12', hint: 'Shift+↑', action: () => edit.transpose(12) },
-			{ label: 'Transpose −12', hint: 'Shift+↓', action: () => edit.transpose(-12) },
+			{ label: '移调 +1 半音', hint: '↑', action: () => edit.transpose(1) },
+			{ label: '移调 −1 半音', hint: '↓', action: () => edit.transpose(-1) },
+			{ label: '移调 +1 八度', hint: 'Shift+↑', action: () => edit.transpose(12) },
+			{ label: '移调 −1 八度', hint: 'Shift+↓', action: () => edit.transpose(-12) },
 			sep,
-			{ label: 'Double length', action: () => edit.scale(2) },
-			{ label: 'Halve length', action: () => edit.scale(0.5) },
+			{ label: '时值加倍', action: () => edit.scale(2) },
+			{ label: '时值减半', action: () => edit.scale(0.5) },
 			sep,
-			{ label: 'Join selected', disabled: project.selection.size < 2, action: edit.join },
-			{ label: 'Pitch: auto portamento', action: () => pitch.portamento() },
-			{ label: 'Pitch: clear curves', action: pitch.clear }
+			{ label: '合并选中音符', disabled: project.selection.size < 2, action: edit.join },
+			{ label: '音高：自动滑音', action: () => pitch.portamento() },
+			{ label: '音高：清除曲线', action: pitch.clear }
 		]
 	};
 }
@@ -110,7 +110,7 @@ export function noteMenu(id: string): MenuItem[] {
 	const many = project.selection.size > 1;
 	const note = project.notes.find((n) => n.id === id);
 	const remove: MenuItem = {
-		label: 'Delete',
+		label: '删除',
 		icon: 'trash',
 		hint: 'Del',
 		danger: true,
@@ -119,55 +119,55 @@ export function noteMenu(id: string): MenuItem[] {
 	const items: MenuItem[] = [
 		{
 			label: many
-				? `${project.selection.size} notes selected`
+				? `已选中 ${project.selection.size} 个音符`
 				: `${note?.lyric ?? ''} · ${note ? noteName(note.pitch) : ''}`,
 			disabled: true
 		},
 		{
-			label: 'Edit lyric',
+			label: '编辑歌词',
 			icon: 'text',
-			hint: 'Enter / dbl-click',
+			hint: 'Enter / 双击',
 			action: () => (ui.requestLyricEdit = id)
 		},
 		// On phones the sheet is tall: keep the most used actions within thumb reach.
 		...(ui.compact ? [remove] : []),
-		{ label: 'Duplicate', icon: 'duplicate', hint: 'Ctrl+D', action: edit.duplicate },
-		{ label: 'Properties…', icon: 'sliders', action: () => (ui.panel = 'inspector') },
+		{ label: '复制一份', icon: 'duplicate', hint: 'Ctrl+D', action: edit.duplicate },
+		{ label: '属性…', icon: 'sliders', action: () => (ui.panel = 'inspector') },
 		sep,
-		{ label: 'Copy', icon: 'copy', action: edit.copy },
-		{ label: 'Cut', icon: 'scissors', action: edit.cut },
+		{ label: '复制', icon: 'copy', action: edit.copy },
+		{ label: '剪切', icon: 'scissors', action: edit.cut },
 		sep,
-		{ label: 'Split in half', icon: 'split', disabled: many, action: () => edit.split(id) },
-		{ label: 'Join selected', icon: 'join', disabled: !many, action: edit.join },
+		{ label: '从中间切分', icon: 'split', disabled: many, action: () => edit.split(id) },
+		{ label: '合并选中音符', icon: 'join', disabled: !many, action: edit.join },
 		{
-			label: 'Length',
+			label: '时值',
 			icon: 'stretch',
 			children: [
-				{ label: 'Double', action: () => edit.scale(2) },
-				{ label: 'Half', action: () => edit.scale(0.5) },
-				{ label: 'Fill gap to next note', action: edit.legato },
-				{ label: 'Quantize', action: edit.quantize }
+				{ label: '加倍', action: () => edit.scale(2) },
+				{ label: '减半', action: () => edit.scale(0.5) },
+				{ label: '连音（填补间隙）', action: edit.legato },
+				{ label: '量化对齐', action: edit.quantize }
 			]
 		},
 		{
-			label: 'Pitch',
+			label: '音高',
 			icon: 'curve',
 			children: [
-				{ label: 'Edit pitch curve', action: () => view.setTool('pitch') },
-				{ label: 'Add vibrato', action: () => pitch.vibrato(true) },
-				{ label: 'Remove vibrato', action: () => pitch.vibrato(false) },
-				{ label: 'Auto portamento', action: () => pitch.portamento() },
-				{ label: 'Clear pitch curve', danger: true, action: pitch.clear }
+				{ label: '编辑音高曲线', action: () => view.setTool('pitch') },
+				{ label: '添加颤音', action: () => pitch.vibrato(true) },
+				{ label: '移除颤音', action: () => pitch.vibrato(false) },
+				{ label: '自动滑音', action: () => pitch.portamento() },
+				{ label: '清除音高曲线', danger: true, action: pitch.clear }
 			]
 		},
 		{
-			label: 'Transpose',
+			label: '移调',
 			icon: 'arrowUp',
 			children: [
-				{ label: '+1 semitone', action: () => edit.transpose(1) },
-				{ label: '−1 semitone', action: () => edit.transpose(-1) },
-				{ label: '+1 octave', action: () => edit.transpose(12) },
-				{ label: '−1 octave', action: () => edit.transpose(-12) }
+				{ label: '+1 半音', action: () => edit.transpose(1) },
+				{ label: '−1 半音', action: () => edit.transpose(-1) },
+				{ label: '+1 八度', action: () => edit.transpose(12) },
+				{ label: '−1 八度', action: () => edit.transpose(-12) }
 			]
 		},
 		...(ui.compact ? [] : [sep, remove])
@@ -178,7 +178,7 @@ export function noteMenu(id: string): MenuItem[] {
 export function emptyMenu(tick: number, pitchValue: number): MenuItem[] {
 	return [
 		{
-			label: 'Add note here',
+			label: '在此处添加音符',
 			icon: 'plus',
 			action: () => {
 				const note = newNoteAt(tick, pitchValue, gridTicks(settings.data.gridDivision));
@@ -187,62 +187,62 @@ export function emptyMenu(tick: number, pitchValue: number): MenuItem[] {
 			}
 		},
 		{
-			label: 'Paste here',
+			label: '在此处粘贴',
 			icon: 'paste',
 			disabled: !project.clipboard.length,
 			action: () => project.paste(tick)
 		},
-		{ label: 'Select all', action: edit.selectAll },
+		{ label: '全选', action: edit.selectAll },
 		sep,
-		{ label: 'Move playhead here', icon: 'play', action: () => playback.seekTick(tick) },
-		{ label: 'Set tempo here…', icon: 'music', action: () => ui.openDialog('tempo', { tick }) }
+		{ label: '移动播放头至此', icon: 'play', action: () => playback.seekTick(tick) },
+		{ label: '在此设置曲速…', icon: 'music', action: () => ui.openDialog('tempo', { tick }) }
 	];
 }
 
 export function rulerMenu(tick: number): MenuItem[] {
 	const hasTempo = project.tempos.some((t) => t.tick > 0 && Math.abs(t.tick - tick) < 120);
 	return [
-		{ label: 'Set tempo here…', icon: 'music', action: () => ui.openDialog('tempo', { tick }) },
+		{ label: '在此设置曲速…', icon: 'music', action: () => ui.openDialog('tempo', { tick }) },
 		{
-			label: 'Remove tempo change nearby',
+			label: '删除附近变速点',
 			disabled: !hasTempo,
 			action: () => {
 				const near = project.tempos.find((t) => t.tick > 0 && Math.abs(t.tick - tick) < 120);
 				if (near) project.removeTempo(near.tick);
 			}
 		},
-		{ label: 'Move playhead here', icon: 'play', action: () => playback.seekTick(tick) }
+		{ label: '移动播放头至此', icon: 'play', action: () => playback.seekTick(tick) }
 	];
 }
 
 export function mainMenu(): MenuItem[] {
 	return [
-		{ label: 'File', children: fileMenu() },
-		{ label: 'Edit', children: editMenu() },
-		{ label: 'Tracks', icon: 'music', children: trackMenu() },
+		{ label: '文件', children: fileMenu() },
+		{ label: '编辑', children: editMenu() },
+		{ label: '音轨', icon: 'music', children: trackMenu() },
 		{
-			label: 'Voicebank',
+			label: '声库',
 			children: [
-				{ label: 'Open voicebank panel', icon: 'mic', action: () => (ui.panel = 'voicebank') },
+				{ label: '打开声库面板', icon: 'mic', action: () => (ui.panel = 'voicebank') },
 				{
-					label: 'Analyze all samples now',
-					disabled: !voicebank.current || voicebank.warmingUp,
+					label: '立即分析全部采样',
+					disabled: !voicebank.current || voicebank.current.kind !== 'utau' || voicebank.warmingUp,
 					action: () => void voicebank.analyzeAll()
 				},
 				{
-					label: 'Clear analysis cache',
+					label: '清除采样分析缓存',
 					danger: true,
 					action: async () => {
 						await (await getEngine()).cache?.clear();
-						ui.toast('Analysis cache cleared.');
+						ui.toast('采样分析缓存已清除。');
 					}
 				}
 			]
 		},
 		sep,
-		{ label: 'Settings', icon: 'settings', action: () => ui.openDialog('settings') },
-		{ label: 'Keyboard shortcuts', icon: 'keyboard', action: () => ui.openDialog('shortcuts') },
-		{ label: 'About WebTAU', icon: 'info', action: () => ui.openDialog('about') }
+		{ label: '设置', icon: 'settings', action: () => ui.openDialog('settings') },
+		{ label: '快捷键与手势', icon: 'keyboard', action: () => ui.openDialog('shortcuts') },
+		{ label: '关于 WebTAU', icon: 'info', action: () => ui.openDialog('about') }
 	];
 }
 
@@ -251,47 +251,47 @@ export function trackMenu(): MenuItem[] {
 	const active = project.tracks.find((t) => t.id === project.activeTrack) ?? project.tracks[0];
 	return [
 		...project.tracks.map((t): MenuItem => ({
-			label: `${t.name}${t.mute ? ' (muted)' : ''}${t.solo ? ' (solo)' : ''}`,
+			label: `${t.name}${t.mute ? '（静音）' : ''}${t.solo ? '（独奏）' : ''}`,
 			checked: t.id === active.id,
 			action: () => (project.activeTrack = t.id)
 		})),
 		sep,
-		{ label: 'Add track', icon: 'plus', action: () => project.addTrack() },
+		{ label: '添加音轨', icon: 'plus', action: () => project.addTrack() },
 		{
-			label: active.mute ? 'Unmute active track' : 'Mute active track',
+			label: active.mute ? '取消当前音轨静音' : '静音当前音轨',
 			action: () => project.updateTrack(active.id, { mute: !active.mute })
 		},
 		{
-			label: active.solo ? 'Unsolo active track' : 'Solo active track',
+			label: active.solo ? '取消当前音轨独奏' : '独奏当前音轨',
 			action: () => project.updateTrack(active.id, { solo: !active.solo })
 		},
 		{
-			label: 'Clear pitch curve of active track',
+			label: '清除当前音轨音高曲线',
 			disabled: !active.pitchCurve.length,
 			danger: true,
 			action: () => project.clearPitchCurve(active.id)
 		},
 		{
-			label: 'Rename active track…',
+			label: '重命名当前音轨…',
 			action: () => {
-				const name = prompt('Track name', active.name)?.trim();
+				const name = prompt('音轨名称', active.name)?.trim();
 				if (name) project.updateTrack(active.id, { name });
 			}
 		},
 		{
-			label: 'Track colour',
+			label: '音轨颜色',
 			children: TRACK_COLORS.map((color, i): MenuItem => ({
-				label: `Colour ${i + 1}${color === active.color ? ' ✓' : ''}`,
+				label: `颜色 ${i + 1}${color === active.color ? ' ✓' : ''}`,
 				action: () => project.updateTrack(active.id, { color })
 			}))
 		},
 		{
-			label: 'Delete active track',
+			label: '删除当前音轨',
 			icon: 'trash',
 			danger: true,
 			disabled: project.tracks.length < 2,
 			action: () => {
-				if (confirm(`Delete “${active.name}” and its notes?`)) project.removeTrack(active.id);
+				if (confirm(`确定删除音轨“${active.name}”及其所有音符吗？`)) project.removeTrack(active.id);
 			}
 		}
 	];

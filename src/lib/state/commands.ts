@@ -65,7 +65,7 @@ function loadImported(data: Parameters<typeof project.load>[0]) {
 }
 
 function confirmDiscard(): boolean {
-	return !project.dirty || project.notes.length === 0 || confirm('Discard unsaved changes?');
+	return !project.dirty || project.notes.length === 0 || confirm('确定放弃未保存的更改吗？');
 }
 
 /** The selection, or every note if nothing is selected. */
@@ -99,7 +99,7 @@ export const file = {
 			'application/json'
 		);
 		project.dirty = false;
-		ui.toast('Project saved.', 'success');
+		ui.toast('工程已保存。', 'success');
 	}),
 
 	open: guard(async () => {
@@ -111,7 +111,7 @@ export const file = {
 		if (!confirmDiscard()) return;
 		playback.stop();
 		project.load(parseProject(decodeText(await readBytes(f))));
-		ui.toast(`Opened “${project.name}”.`, 'success');
+		ui.toast(`已打开工程“${project.name}”。`, 'success');
 	},
 
 	importUst: guard(async () => {
@@ -121,7 +121,7 @@ export const file = {
 
 	openUst: async (f: File) => {
 		const ust = parseUst(await readBytes(f));
-		if (!ust.notes.length) throw new Error('The UST file contains no notes.');
+		if (!ust.notes.length) throw new Error('该 UST 文件中不包含音符。');
 		if (!confirmDiscard()) return;
 		playback.stop();
 		loadImported({
@@ -131,8 +131,8 @@ export const file = {
 			voicebank: ust.voicebank
 		});
 		ui.toast(
-			`Imported ${ust.notes.length} notes from UST` +
-				(ust.voicebank ? ` (voicebank: ${ust.voicebank})` : ''),
+			`已从 UST 导入 ${ust.notes.length} 个音符` +
+				(ust.voicebank ? `（声库：${ust.voicebank}）` : ''),
 			'success'
 		);
 		ust.warnings.forEach((w) => ui.toast(w));
@@ -150,7 +150,7 @@ export const file = {
 
 	applyUstx: (bytes: Uint8Array, fileName: string) => {
 		const ustx = parseUstx(bytes);
-		if (!ustx.notes.length) throw new Error('The USTX file contains no notes.');
+		if (!ustx.notes.length) throw new Error('该 USTX 文件中不包含音符。');
 		playback.stop();
 		loadImported({
 			name: ustx.name || fileName.replace(/\.ustx$/i, ''),
@@ -161,14 +161,14 @@ export const file = {
 			voicebank: ustx.voicebank
 		});
 		ui.toast(
-			`Imported ${ustx.notes.length} notes from USTX (${ustx.tracks.length} track(s)).`,
+			`已从 USTX 导入 ${ustx.notes.length} 个音符（${ustx.tracks.length} 条音轨）。`,
 			'success'
 		);
 		ustx.warnings.forEach((w) => ui.toast(w));
 	},
 
 	exportUstx: guard(() => {
-		if (!project.notes.length) throw new Error('Nothing to export: add some notes first.');
+		if (!project.notes.length) throw new Error('没有可导出的内容：请先添加音符。');
 		const { text, warnings } = serializeUstx({
 			name: project.name,
 			voicebank: project.voicebankName,
@@ -178,15 +178,15 @@ export const file = {
 			timeSignature: project.timeSignature
 		});
 		downloadBlob(text, `${safeFilename(project.name)}.ustx`, 'text/yaml;charset=utf-8');
-		ui.toast('USTX exported for OpenUtau (all tracks).', 'success');
+		ui.toast('已导出 OpenUtau USTX 工程（全部音轨）。', 'success');
 		warnings.forEach((w) => ui.toast(w));
 	}),
 
 	exportUst: guard(() => {
-		if (!project.notes.length) throw new Error('Nothing to export: add some notes first.');
+		if (!project.notes.length) throw new Error('没有可导出的内容：请先添加音符。');
 		const track = project.tracks.find((t) => t.id === project.activeTrack) ?? project.tracks[0];
 		const own = project.notes.filter((n) => n.track === track.id);
-		if (!own.length) throw new Error(`The track “${track.name}” has no notes to export.`);
+		if (!own.length) throw new Error(`音轨“${track.name}”中没有可导出的音符。`);
 		const notes = bakeCurve(own, track, project.tempoMap);
 		const { text, warnings } = serializeUst(notes, project.tempos, {
 			name: project.name,
@@ -195,8 +195,8 @@ export const file = {
 		downloadBlob(text, `${safeFilename(project.name)}.ust`, 'text/plain;charset=utf-8');
 		ui.toast(
 			project.tracks.length > 1
-				? `UST exported (UTF-8): track “${track.name}” only, UST holds a single voice.`
-				: 'UST exported (UTF-8).',
+				? `已导出 UST (UTF-8)：仅包含当前音轨“${track.name}”（UST 仅支持单轨）。`
+				: '已导出 UST (UTF-8)。',
 			'success'
 		);
 		warnings.forEach((w) => ui.toast(w));
@@ -210,7 +210,7 @@ export const file = {
 	openMidi: async (f: File) => {
 		const midi = parseMidi(await readBytes(f));
 		const withNotes = midi.tracks.filter((t) => t.noteCount > 0);
-		if (!withNotes.length) throw new Error('The MIDI file contains no notes.');
+		if (!withNotes.length) throw new Error('该 MIDI 文件中不包含音符。');
 		if (withNotes.length === 1) file.applyMidi(midi, withNotes[0].index, f.name);
 		else ui.openDialog('midi', { midi, fileName: f.name });
 	},
@@ -223,7 +223,7 @@ export const file = {
 		const notes = track.notes.map((n) => (n.lyric === 'a' ? { ...n, lyric } : n));
 		playback.stop();
 		loadImported({ name: fileName.replace(/\.midi?$/i, ''), notes, tempos: midi.tempos });
-		ui.toast(`Imported ${notes.length} notes from “${track.name}”.`, 'success');
+		ui.toast(`已从“${track.name}”导入 ${notes.length} 个音符。`, 'success');
 	},
 
 	/** Imports every track of a MIDI file as its own project track. */
@@ -237,7 +237,7 @@ export const file = {
 		);
 		playback.stop();
 		loadImported({ name: fileName.replace(/\.midi?$/i, ''), notes, tracks, tempos: midi.tempos });
-		ui.toast(`Imported ${withNotes.length} tracks, ${notes.length} notes.`, 'success');
+		ui.toast(`已导入 ${withNotes.length} 条音轨，共 ${notes.length} 个音符。`, 'success');
 	},
 
 	importVsqx: guard(async () => {
@@ -252,7 +252,7 @@ export const file = {
 
 	applyVsqx: async (xml: string, fileName: string) => {
 		const v = parseVsqx(xml);
-		if (!v.tracks.length) throw new Error('The VSQX file contains no notes.');
+		if (!v.tracks.length) throw new Error('该 VSQX 文件中不包含音符。');
 		const tracks = v.tracks.map((t, i) => createTrack(i, { name: t.name }));
 		const notes = v.tracks.flatMap((t, i) => t.notes.map((n) => ({ ...n, track: tracks[i].id })));
 		playback.stop();
@@ -263,7 +263,7 @@ export const file = {
 			tempos: v.tempos,
 			timeSignature: v.timeSignature
 		});
-		ui.toast(`Imported ${notes.length} notes from VSQX (${tracks.length} track(s)).`, 'success');
+		ui.toast(`已从 VSQX 导入 ${notes.length} 个音符（${tracks.length} 条音轨）。`, 'success');
 	},
 
 	importSvp: guard(async () => {
@@ -278,7 +278,7 @@ export const file = {
 
 	applySvp: async (text: string, fileName: string) => {
 		const svp = parseSvp(text);
-		if (!svp.tracks.length) throw new Error('The SVP file contains no notes.');
+		if (!svp.tracks.length) throw new Error('该 SVP 文件中不包含音符。');
 		const preferredRenderer = voicebank.current?.kind === 'rynthv' ? 'rynthv' : 'world';
 		const tracks = svp.tracks.map((t, i) =>
 			createTrack(i, { name: t.name, renderer: preferredRenderer })
@@ -292,11 +292,11 @@ export const file = {
 			tempos: svp.tempos,
 			timeSignature: svp.timeSignature
 		});
-		ui.toast(`Imported ${notes.length} notes from SVP (${tracks.length} track(s)).`, 'success');
+		ui.toast(`已从 SVP 导入 ${notes.length} 个音符（${tracks.length} 条音轨）。`, 'success');
 	},
 
 	exportMidi: guard(() => {
-		if (!project.notes.length) throw new Error('Nothing to export: add some notes first.');
+		if (!project.notes.length) throw new Error('没有可导出的内容：请先添加音符。');
 		downloadBlob(
 			serializeMidi(
 				project.tracks.map((t) => ({
@@ -309,7 +309,7 @@ export const file = {
 			`${safeFilename(project.name)}.mid`,
 			'audio/midi'
 		);
-		ui.toast('MIDI exported.', 'success');
+		ui.toast('MIDI 已导出。', 'success');
 	}),
 
 	exportWav: guard(() => playback.exportWav()),
@@ -327,39 +327,39 @@ formats
 	.register({
 		id: 'wav',
 		extensions: [],
-		export: { label: 'Export WAV', hint: 'Ctrl+E', action: file.exportWav }
+		export: { label: '导出 WAV', hint: 'Ctrl+E', action: file.exportWav }
 	})
 	.register({
 		id: 'ust',
 		extensions: ['.ust'],
-		import: { label: 'Import UST…', action: file.importUst },
-		export: { label: 'Export UST', action: file.exportUst },
+		import: { label: '导入 UST…', action: file.importUst },
+		export: { label: '导出 UST', action: file.exportUst },
 		openFile: file.openUst
 	})
 	.register({
 		id: 'ustx',
 		extensions: ['.ustx'],
-		import: { label: 'Import USTX (OpenUtau)…', action: file.importUstx },
-		export: { label: 'Export USTX (OpenUtau)', action: file.exportUstx },
+		import: { label: '导入 USTX (OpenUtau)…', action: file.importUstx },
+		export: { label: '导出 USTX (OpenUtau)', action: file.exportUstx },
 		openFile: file.openUstx
 	})
 	.register({
 		id: 'midi',
 		extensions: ['.mid', '.midi'],
-		import: { label: 'Import MIDI…', action: file.importMidi },
-		export: { label: 'Export MIDI', action: file.exportMidi },
+		import: { label: '导入 MIDI…', action: file.importMidi },
+		export: { label: '导出 MIDI', action: file.exportMidi },
 		openFile: file.openMidi
 	})
 	.register({
 		id: 'vsqx',
 		extensions: ['.vsqx'],
-		import: { label: 'Import VSQX (VOCALOID)…', action: file.importVsqx },
+		import: { label: '导入 VSQX (VOCALOID)…', action: file.importVsqx },
 		openFile: file.openVsqx
 	})
 	.register({
 		id: 'svp',
 		extensions: ['.svp'],
-		import: { label: 'Import SVP (Synthesizer V)…', action: file.importSvp },
+		import: { label: '导入 SVP (Synthesizer V)…', action: file.importSvp },
 		openFile: file.openSvp
 	})
 	.register({
@@ -380,18 +380,18 @@ export const edit = {
 
 	copy: () => {
 		const n = project.copy();
-		if (n) ui.toast(`Copied ${n} note(s).`);
+		if (n) ui.toast(`已复制 ${n} 个音符。`);
 	},
 
 	cut: () => {
 		const n = project.cut();
-		if (n) ui.toast(`Cut ${n} note(s).`);
+		if (n) ui.toast(`已剪切 ${n} 个音符。`);
 	},
 
 	paste: () => {
 		const at =
 			playback.playing || playback.positionMs > 0 ? playback.positionTick : lastSelectedEnd();
-		if (!project.paste(Math.round(at))) ui.toast('Clipboard is empty.');
+		if (!project.paste(Math.round(at))) ui.toast('剪贴板为空。');
 	},
 
 	duplicate: () => {

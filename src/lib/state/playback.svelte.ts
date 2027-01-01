@@ -107,18 +107,16 @@ class PlaybackState {
 	 */
 	private ensureRender(focusMs: number): ProjectRender | null {
 		if (!voicebank.current) {
-			ui.error('Load a voicebank first (left panel).');
+			ui.error('请先在左侧声库面板加载声库。');
 			return null;
 		}
 		if (!project.notes.length) {
-			ui.error('Add some notes first.');
+			ui.error('请先添加一些音符。');
 			return null;
 		}
 		if (this.endMs() > MAX_SONG_MS) {
 			const minutes = Math.round(this.endMs() / 60000);
-			ui.error(
-				`The song is ${minutes} minutes long; rendering is limited to ${MAX_SONG_MS / 60000}.`
-			);
+			ui.error(`当前工程时长为 ${minutes} 分钟，已超过渲染上限（${MAX_SONG_MS / 60000} 分钟）。`);
 			return null;
 		}
 		if (this.run && this.renderedKey === this.key()) {
@@ -136,7 +134,7 @@ class PlaybackState {
 			}));
 		this.status = 'analyzing';
 		this.progress = 0;
-		this.message = 'Preparing samples…';
+		this.message = '正在准备采样…';
 		this.completed = false;
 		this.buffer = null;
 		this.readyRanges = [];
@@ -145,7 +143,7 @@ class PlaybackState {
 			onAnalyze: (done, total) => {
 				if (this.run !== run) return;
 				this.status = 'analyzing';
-				this.message = `Analyzing samples ${done}/${total}`;
+				this.message = `正在分析采样 ${done}/${total}`;
 			}
 		});
 		this.run = run;
@@ -172,11 +170,11 @@ class PlaybackState {
 				this.readyRanges = [];
 				this.status = 'ready';
 				this.progress = 1;
-				this.message = `Rendered ${outcome.rendered}, reused ${outcome.cached}`;
+				this.message = `已渲染 ${outcome.rendered}，复用缓存 ${outcome.cached}`;
 				ui.setStatus(this.message);
 				if (outcome.missingAlias.length) {
 					ui.toast(
-						`${outcome.missingAlias.length} note(s) have lyrics that are not in the voicebank (marked in red).`,
+						`有 ${outcome.missingAlias.length} 个音符的歌词在当前声库中不存在（已标红）。`,
 						'error'
 					);
 				}
@@ -187,7 +185,7 @@ class PlaybackState {
 				this.run = null;
 				this.status = 'error';
 				this.buffering = false;
-				this.message = error instanceof Error ? error.message : 'Synthesis failed.';
+				this.message = error instanceof Error ? error.message : '合成失败。';
 				ui.error(this.message);
 			}
 		);
@@ -202,10 +200,13 @@ class PlaybackState {
 		this.durationMs = stream.durationMs;
 		this.readyRanges = stream.ready();
 		this.progress = total ? done / total : 0;
-		this.status = stream.waiting?.startsWith('Analy') ? 'analyzing' : 'rendering';
+		this.status =
+			stream.waiting?.startsWith('Analy') || stream.waiting?.startsWith('正在分析')
+				? 'analyzing'
+				: 'rendering';
 		this.message = this.buffering
-			? `Buffering… ${done}/${total} notes`
-			: (stream.waiting ?? `Rendering ${done}/${total}`);
+			? `正在缓冲… ${done}/${total} 个音符`
+			: (stream.waiting ?? `正在渲染 ${done}/${total}`);
 	}
 
 	/** Synthesizes the whole project. Resolves true when all of its audio is available. */
@@ -568,7 +569,7 @@ class PlaybackState {
 		const mix = boost === 1 ? source : source.map((v) => v * boost);
 		const pcm = limit(mix, 0, mix.length, DEFAULT_CEILING).pcm;
 		downloadBlob(encodeWav(pcm, SAMPLE_RATE), `${safeFilename(project.name)}.wav`, 'audio/wav');
-		ui.toast('WAV exported.', 'success');
+		ui.toast('WAV 已导出。', 'success');
 	}
 }
 
