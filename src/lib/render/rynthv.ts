@@ -75,9 +75,13 @@ export function createRynthvRenderer(): RendererBackend {
 
 		async load(vb: Voicebank) {
 			if (!vb.rynthv) throw new Error('Missing RynthV voicebank payload.');
-			const origin = typeof location !== 'undefined' ? location.origin : '';
-			const basePath = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '');
-			const baseUrl = `${origin}${basePath}`;
+			const baseHref =
+				typeof document !== 'undefined' && document.baseURI
+					? document.baseURI
+					: typeof location !== 'undefined'
+						? location.href
+						: 'http://localhost/';
+			const baseUrl = new URL('./', baseHref).href.replace(/\/+$/, '');
 			const res = await client.call({
 				type: 'loadVoice',
 				baseUrl,
